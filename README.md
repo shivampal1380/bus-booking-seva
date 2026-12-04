@@ -19,7 +19,9 @@ Client on **Vercel**, API + Postgres hosted separately (Render / Railway / Fly.i
 
 ### 1. Hosted Postgres
 
-Create a database (e.g. Neon) and copy its connection string, including `sslmode=require`. Apply the schema once:
+Create a database (e.g. Neon or Vercel Postgres) and copy its connection string, including `sslmode=require`.
+
+The server applies the idempotent schema automatically on startup, so `npm run db:setup` is optional. Run it manually if you prefer:
 
 ```bash
 DATABASE_URL='postgres://...?sslmode=require' npm run db:setup
@@ -47,6 +49,17 @@ Environment variables:
 
 Verify: `GET https://your-api-host/api/health` → `{"status":"ok","database":"connected"}`.
 
+#### Alternative: API on Vercel too
+
+Vercel detects Express apps with zero config. Create a **second** Vercel project from the same repo:
+
+- **Root directory:** `server`
+- **Framework preset:** Express (auto-detected)
+- **Environment variables:** the same set as above, plus `DATABASE_URL` (or Vercel's `POSTGRES_URL` — both are supported)
+- **Health check path:** `/api/health`
+
+The schema is applied and default users are seeded on the first request, so no manual DB step is required.
+
 ### 3. Vercel client
 
 Import the GitHub repo with:
@@ -58,6 +71,8 @@ Import the GitHub repo with:
 - **Environment variable:** `VITE_API_URL=https://your-api-host`
 
 `VITE_API_URL` is baked in at build time — set it before deploying and redeploy after changing it. Do **not** append `/api`; the client adds that itself.
+
+This repo also ships `client/.env.production` with the current API origin, so builds work without extra dashboard configuration. A `VITE_API_URL` environment variable set in Vercel takes priority over that file.
 
 The client still works without `VITE_API_URL` when served by the Express server itself (same-origin).
 
