@@ -1,115 +1,69 @@
-# Bus Booking
+# Bus Booking Seva
 
-A full-stack passenger registration application built with **React (Vite)**, **Express**, and **PostgreSQL**.
+Event-based bus booking app with separate registrations for **Advance Sewa** and **Sant Samagam**, passenger lists, reports, fares, areas, users, and a dashboard.
 
-## Features
+## Local development
 
-- **Login with two roles**: Administrator and User. The signed session cookie survives server restarts. Permissions are enforced on the server:
-  - **Admin** – registration, reports, area configuration, edits and deletes.
-  - **User** – registration, saving passengers and reports; no Configuration tab and no edit/delete controls.
-- **Event chooser after login**: pick **Advance Sewa** or **60th Maharashtra Sant Samagam** before opening registration. Each event has its own passenger register, journey dates, fares and reports. Use **Change** in the header to switch events later.
-- Left **side menu** with three sections: Registration, Reports and Configuration (collapses to a horizontal bar on smaller screens).
-- **Reports** tab: pick a single journey date or a from/to range using the calendar to list every passenger travelling on those dates. Compact, print-friendly output with a passenger count and pending-fare summary, plus a **Download Excel** button that exports the result as a styled `.xlsx` file (amounts stay numeric for summing).
-- **Configuration** tab with an **Areas** list: add or delete pickup areas. The Area field in Registration (both Common details and each passenger card) is a dropdown populated from this list.
-- Passenger **Type** field after Gender: `Satsang` or `Sewadal`.
-- A custom calendar popup replaces the native date inputs: **Single** picks one date, **Range** picks a start and end date (expanded into consecutive dates, e.g. 31-Dec-2026 → 02-Jan-2027), and **Multiple** lets you click several separate dates (e.g. 31-Dec-2026 then 02-Jan-2027). Past dates remain selectable. Multi-date journeys keep one fare row per journey date.
-- Common fields (Contact, Area, Journey Type and dates) prefilled into every new passenger, with per-field overrides.
-- **Add More Passenger** opens a new passenger card while the previously entered card keeps its data; each card is validated and all cards are saved together.
-- **Fare guidance** at ₹190 per travel day (defined by `FARE_PER_DAY` in `client/src/utils/passenger.js`): as soon as journey dates are selected, a calculated-fare strip appears (e.g. 4 days = ₹760). Fare Amount is **never filled automatically** — the user enters it manually or clicks **Use ₹760** to apply the calculated value. Pending passengers keep the amount cleared.
-- Dynamic fare fields driven by Fare Status:
-  - **Pending** – Fare Amount disabled/cleared; Payment Date and Transaction ID hidden.
-  - **Cash / Partial** – Fare Amount and Payment Date required.
-  - **Online** – Fare Amount and Payment Date required, plus Transaction ID.
-- Commit all passenger cards in one **Save Passengers** request (single DB transaction).
-- Saved passengers list with **Edit** and **Delete** (administrator only).
-- Server-side validation mirroring the UI rules; parameterized SQL queries.
+```bash
+npm install
+cp .env.example .env      # set DATABASE_URL and secrets
+npm run db:setup          # apply server/schema.sql
+npm run dev               # API on :5000, Vite client on :5173
+```
 
-## Prerequisites
+Vite proxies `/api` to `http://localhost:5000`, so the client needs no API URL locally.
 
-- Node.js 18+
-- npm 9+
-- PostgreSQL 13+ (running locally or reachable remotely)
+## Production deployment (recommended split)
 
-## Setup
+Client on **Vercel**, API + Postgres hosted separately (Render / Railway / Fly.io / VPS).
 
-1. Install dependencies once from the project root:
+### 1. Hosted Postgres
 
-   ```bash
-   npm install
-   ```
+Create a database (e.g. Neon) and copy its connection string, including `sslmode=require`. Apply the schema once:
 
-2. Create the database in PostgreSQL:
+```bash
+DATABASE_URL='postgres://...?sslmode=require' npm run db:setup
+```
 
-   ```sql
-   CREATE DATABASE bus_booking;
-   ```
+### 2. API host
 
-3. Create your environment file (on Windows: `copy .env.example .env`) and set `DATABASE_URL` to your database.
+Deploy the repo as a **Node** service using root directory `.` (repo root).
 
-4. Apply the schema:
+- Build command: `npm install` (workspace deps)
+- Start command: `npm run start`
 
-   ```bash
-   npm run db:setup
-   ```
+Environment variables:
 
-5. Start both servers:
-
-   ```bash
-   npm run dev
-   ```
-
-   - Frontend: <http://localhost:5173>
-   - API health check: <http://localhost:5000/api/health>
-
-## Login
-
-Open the app and log in with either account. The login screen has quick-fill buttons for both roles.
-
-| Role | Username | Password | Can do |
-| --- | --- | --- | --- |
-| Administrator | `admin` | `admin123` | Everything: registration, reports, areas, edit/delete |
-| User | `user` | `user123` | Registration, saving passengers, reports |
-
-Override these defaults in `.env` with `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `USER_USERNAME`, `USER_PASSWORD` and `SESSION_SECRET`. Sessions are signed cookies (8 hours) and stay valid across server restarts as long as `SESSION_SECRET` is unchanged.
-
-## Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Run Express (`:5000`) and Vite (`:5173`) together |
-| `npm run build` | Build the production React bundle into `client/dist` |
-| `npm start` | Run the Express API (serves `client/dist` when it exists) |
-| `npm run db:setup` | Create/update the `areas`, `passengers` and `passenger_journey_dates` tables using `server/schema.sql` |
-
-## API
-
-| Method | Endpoint | Purpose |
+| Variable | Example | Notes |
 | --- | --- | --- |
-| GET | `/api/health` | Check server and DB connectivity |
-| POST | `/api/auth/login` | Log in and receive a session cookie |
-| POST | `/api/auth/logout` | Clear the session cookie |
-| GET | `/api/auth/me` | Get the logged-in user |
-| GET | `/api/passengers?eventKey=advance-sewa` | List saved passengers for one event |
-| GET | `/api/passengers/by-date?from=YYYY-MM-DD&to=YYYY-MM-DD&eventKey=advance-sewa` | List event passengers whose journey dates overlap the range (`to` optional, defaults to `from`) |
-| GET | `/api/passengers/:id` | Fetch one passenger |
-| POST | `/api/passengers` | Create one passenger |
-| POST | `/api/passengers/batch` | Create several passengers atomically |
-| PUT | `/api/passengers/:id` | Update one passenger |
-| DELETE | `/api/passengers/:id` | Delete one passenger |
-| GET | `/api/areas` | List configured areas |
-| POST | `/api/areas` | Add an area (`{ "name": "..." }`) |
-| DELETE | `/api/areas/:id` | Delete an area |
+| `DATABASE_URL` | `postgres://user:pass@host/db?sslmode=require` | Required |
+| `SESSION_SECRET` | long random string | Keep stable; changing it logs everyone out |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / strong password | Seeded on startup |
+| `USER_USERNAME` / `USER_PASSWORD` | `user` / strong password | Seeded on startup |
+| `CORS_ORIGIN` | `https://your-app.vercel.app` | Comma-separated; supports `*` wildcards |
+| `NODE_ENV` | `production` | Enables `SameSite=None; Secure` cookies |
+| `DATABASE_SSL` | `true` | Only if your provider needs explicit TLS |
+| `PORT` | injected by host | Defaults to 5000 |
 
-All endpoints except `/api/health` and `/api/auth/login` require the session cookie. `POST /api/areas`, `DELETE /api/areas/:id` and `DELETE /api/passengers/:id` are administrator-only (403 for a user). A missing or expired session returns HTTP 401.
+Verify: `GET https://your-api-host/api/health` → `{"status":"ok","database":"connected"}`.
 
-`eventKey` accepts `advance-sewa` or `sant-samagam` and defaults to `advance-sewa` when omitted. Passenger create/update payloads must include the event key; existing rows were migrated to `advance-sewa`.
+### 3. Vercel client
 
-Validation errors return HTTP 400 with `{ "error": { "message": "...", "details": { "field": "..." } } }`. For batch requests, `details` is keyed by the passenger index. Duplicate passenger/date registrations within the same event return HTTP 409; the same passenger and date can be registered independently in another event.
+Import the GitHub repo with:
 
-## Notes
+- **Framework preset:** Vite
+- **Root directory:** `client`
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- **Environment variable:** `VITE_API_URL=https://your-api-host`
 
-- `npm run db:setup` seeds a few default areas (City Centre, Bus Stand, Railway Station, Main Market). Delete or add to them from the Configuration tab. Deleting an area clears that selection from the open form; already-saved passengers keep their recorded area.
-- Common field values are stored in the browser's `localStorage`, so they persist on that device only. A successful save or **Clear All** clears them along with the passenger cards, ready for the next booking. The last selected event is also remembered until logout, after which the event chooser appears again.
-- Duplicate prevention matches the same passenger name, contact and journey date inside one event. The same passenger can have a completely separate registration in the other event.
-- While editing a saved passenger, the form shows **Update Passenger** and **Cancel** instead of the add/save actions. Staged passengers are kept aside during editing.
-- The production build is served by Express from `client/dist`, so a single `npm start` is enough after `npm run build`.
+`VITE_API_URL` is baked in at build time — set it before deploying and redeploy after changing it. Do **not** append `/api`; the client adds that itself.
+
+The client still works without `VITE_API_URL` when served by the Express server itself (same-origin).
+
+### Cross-origin auth notes
+
+- The client sends `credentials: 'include'`; the API responds with `Access-Control-Allow-Credentials: true`.
+- `CORS_ORIGIN` must be an exact origin (scheme + host, no trailing slash), not `*`.
+- With `NODE_ENV=production`, session cookies are `HttpOnly; Secure; SameSite=None`, which allows the Vercel frontend to stay logged in across sites.
+- If the API and client share a parent domain you may set `COOKIE_DOMAIN=.example.com`; otherwise leave it unset.

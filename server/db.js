@@ -7,7 +7,20 @@ if (!config.databaseUrl) {
   );
 }
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl });
+// Most hosted Postgres providers require TLS. `sslmode=require` in DATABASE_URL
+// is respected automatically; DATABASE_SSL=true forces it for providers that
+// need an explicit `ssl` option.
+const ssl =
+  config.databaseSsl === 'true'
+    ? { rejectUnauthorized: false }
+    : config.databaseSsl === 'false'
+      ? false
+      : undefined;
+
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  ...(ssl === undefined ? {} : { ssl }),
+});
 
 pool.on('error', (err) => {
   console.error('Unexpected PostgreSQL pool error:', err);

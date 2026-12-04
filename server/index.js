@@ -18,7 +18,36 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 const app = express();
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-app.use(cors({ origin: true, credentials: true }));
+// Allow only the configured frontend origin(s) when CORS_ORIGIN is set.
+// Wildcards are supported (e.g. https://*.vercel.app) for preview deployments.
+const isAllowedOrigin = (origin) =>
+  config.corsOrigins.some((allowed) => {
+    if (allowed === '*') return true;
+    if (allowed.includes('*')) {
+      const pattern = allowed.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+      return new RegExp(`^${pattern}$`).test(origin);
+    }
+    return allowed === origin;
+  });
+
+app.use(
+  cors({
+    // No Origin header: same-origin/non-browser clients are always allowed.
+    origin: (origin, callback) =>
+      callback(null, !origin || !config.corsOrigins.length || isAllowedOrigin(origin)),
+    credentials: true,
+  })
+);
+
+// Reject disallowed browser origins explicitly instead of just omitting headers.
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && config.corsOrigins.length && !isAllowedOrigin(origin)) {
+    return res.status(403).json({ error: { message: 'Origin not allowed by CORS' } });
+  }
+  next();
+});
+
 app.use(express.json({ limit: '1mb' }));
 app.use(attachUser);
 

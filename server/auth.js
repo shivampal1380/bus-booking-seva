@@ -64,12 +64,24 @@ export function readToken(token) {
   }
 }
 
+function cookieFlags(maxAge) {
+  const flags = [
+    'HttpOnly',
+    `SameSite=${config.cookieSameSite}`,
+    'Path=/',
+    `Max-Age=${maxAge}`,
+  ];
+  if (config.cookieSecure) flags.push('Secure');
+  if (config.cookieDomain) flags.push(`Domain=${config.cookieDomain}`);
+  return flags.join('; ');
+}
+
 export function cookieHeader(token) {
-  return `${COOKIE_NAME}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(SESSION_MS / 1000)}`;
+  return `${COOKIE_NAME}=${token}; ${cookieFlags(Math.floor(SESSION_MS / 1000))}`;
 }
 
 export function clearCookieHeader() {
-  return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+  return `${COOKIE_NAME}=; ${cookieFlags(0)}`;
 }
 
 export function cookieToken(req) {

@@ -1,7 +1,11 @@
+// In development this is empty, so Vite's /api proxy is used.
+// In production set VITE_API_URL to the API origin, e.g. https://bus-api.onrender.com
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
 async function request(path, options = {}) {
   let response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE}/api${path}`, {
       ...options,
       credentials: 'include',
       headers: {
