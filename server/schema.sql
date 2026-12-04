@@ -39,14 +39,6 @@ INSERT INTO fare_configs (event_key, fare_per_day) VALUES
   ('sant-samagam', 190)
 ON CONFLICT (event_key) DO NOTHING;
 
--- A few usable defaults; these can be removed from the Configuration tab.
-INSERT INTO areas (id, name) VALUES
-  ('11111111-1111-4111-8111-111111111111', 'City Centre'),
-  ('22222222-2222-4222-8222-222222222222', 'Bus Stand'),
-  ('33333333-3333-4333-8333-333333333333', 'Railway Station'),
-  ('44444444-4444-4444-8444-444444444444', 'Main Market')
-ON CONFLICT (name) DO NOTHING;
-
 CREATE TABLE IF NOT EXISTS passengers (
   id              UUID PRIMARY KEY,
   name            VARCHAR(100) NOT NULL,
