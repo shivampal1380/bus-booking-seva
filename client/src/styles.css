@@ -355,10 +355,28 @@ a {
   font-size: 13px;
 }
 
+.header-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.header-lead > div {
+  min-width: 0;
+}
+
 .header-tools {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* The hamburger, drawer close button and backdrop are tablet-only. */
+.menu-toggle,
+.sidebar-close,
+.menu-backdrop {
+  display: none;
 }
 
 .header-date {
@@ -2748,6 +2766,152 @@ input:disabled {
 
   .report-stats {
     grid-template-columns: 1fr;
+  }
+}
+
+/* On tablets the sidebar becomes an off-canvas drawer driven by the header
+   hamburger. Phones keep the floating bottom navigation and desktops keep the
+   sticky sidebar. */
+@media (min-width: 621px) and (max-width: 1100px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    width: min(300px, 82vw);
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 18px 14px;
+    border-radius: 0 18px 18px 0;
+    overflow-y: auto;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.24s ease, visibility 0s linear 0.24s;
+    box-shadow: 0 30px 70px -24px rgba(15, 23, 42, 0.7);
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.24s ease, visibility 0s;
+  }
+
+  .sidebar-close {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 14px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+
+  .sidebar-close:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+  }
+
+  .sidebar-brand {
+    padding: 2px 40px 16px 4px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .sidebar-brand small {
+    display: block;
+  }
+
+  .side-nav {
+    flex: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .side-nav button {
+    width: 100%;
+  }
+
+  .side-nav button.active::before {
+    display: block;
+  }
+
+  .sidebar-account {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: auto;
+    margin-left: 0;
+  }
+
+  .sidebar-user {
+    padding: 9px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .user-meta small {
+    display: block;
+  }
+
+  .sidebar-logout {
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  .sidebar-footer {
+    display: block;
+  }
+
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--primary-dark);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+  }
+
+  .menu-toggle:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+
+  body.menu-open {
+    overflow: hidden;
   }
 }
 

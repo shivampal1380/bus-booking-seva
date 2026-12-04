@@ -78,6 +78,16 @@ function Icon({ name, size = 18 }) {
         <path d="M10 8l-4 4 4 4M6 12h10" />
       </>
     ),
+    menu: (
+      <>
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </>
+    ),
+    close: (
+      <>
+        <path d="M6 6l12 12M18 6L6 18" />
+      </>
+    ),
   };
 
   return (
@@ -154,6 +164,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [activeTab, setActiveTab] = useState('registration');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [areas, setAreas] = useState([]);
   const [areasLoading, setAreasLoading] = useState(true);
   const [areasError, setAreasError] = useState('');
@@ -304,12 +315,32 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // On tablet, the sidebar becomes an off-canvas drawer toggled by the
+  // hamburger button. Lock page scroll and close it with Escape while open.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+
+    document.body.classList.toggle('menu-open', menuOpen);
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') setMenuOpen(false);
+    }
+
+    if (menuOpen) document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.classList.remove('menu-open');
+    };
+  }, [menuOpen]);
+
   useEffect(() => {
     function handleUnauthorized() {
       setAuthUser(null);
       setEventKey('');
       setActiveTab('registration');
       setDeleteTarget(null);
+      setMenuOpen(false);
     }
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
@@ -376,6 +407,7 @@ export default function App() {
   async function handleLogin(username, password) {
     const { user } = await api.login(username, password);
     setLoading(true);
+    setMenuOpen(false);
     setAreasLoading(true);
     setFareLoading(true);
     setFarePerDay(FARE_PER_DAY);
@@ -402,6 +434,7 @@ export default function App() {
     setEventKey('');
     setActiveTab('registration');
     setToast(null);
+    setMenuOpen(false);
     setSaved([]);
     resetSavedPaging();
     setAreas([]);
@@ -421,6 +454,7 @@ export default function App() {
     const event = getEvent(nextKey);
     if (!event) return;
     setEventKey(event.key);
+    setMenuOpen(false);
     setActiveTab('registration');
     setSaved([]);
     resetSavedPaging();
@@ -437,6 +471,7 @@ export default function App() {
 
   function handleChangeEvent() {
     setEventKey('');
+    setMenuOpen(false);
     setActiveTab('registration');
     setSaved([]);
     resetSavedPaging();
@@ -735,7 +770,22 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {menuOpen && (
+        <div
+          className="menu-backdrop"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside id="app-sidebar" className={`sidebar${menuOpen ? ' sidebar-open' : ''}`}>
+        <button
+          type="button"
+          className="sidebar-close"
+          onClick={() => setMenuOpen(false)}
+          aria-label="Close menu"
+        >
+          <Icon name="close" size={18} />
+        </button>
         <div className="sidebar-brand">
           <span className="brand-mark">BB</span>
           <div>
@@ -750,7 +800,10 @@ export default function App() {
               key={item.key}
               type="button"
               className={activeTab === item.key ? 'active' : ''}
-              onClick={() => setActiveTab(item.key)}
+              onClick={() => {
+                setActiveTab(item.key);
+                setMenuOpen(false);
+              }}
               aria-current={activeTab === item.key ? 'page' : undefined}
             >
               <span className="nav-icon"><Icon name={item.icon} /></span>
@@ -790,12 +843,24 @@ export default function App() {
 
       <div className="app-main">
         <header className="app-header">
-          <div>
-            <span className="app-eyebrow">
-              Workspace / {selectedEvent.shortName} / {PAGE_COPY[activeTab].label}
-            </span>
-            <h1>{PAGE_COPY[activeTab].title}</h1>
-            <p>{PAGE_COPY[activeTab].subtitle}</p>
+          <div className="header-lead">
+            <button
+              type="button"
+              className="menu-toggle"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="app-sidebar"
+            >
+              <Icon name={menuOpen ? 'close' : 'menu'} size={20} />
+            </button>
+            <div>
+              <span className="app-eyebrow">
+                Workspace / {selectedEvent.shortName} / {PAGE_COPY[activeTab].label}
+              </span>
+              <h1>{PAGE_COPY[activeTab].title}</h1>
+              <p>{PAGE_COPY[activeTab].subtitle}</p>
+            </div>
           </div>
           <div className="header-tools">
             <div className="header-event" title={selectedEvent.name}>
