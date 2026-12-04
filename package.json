@@ -10,7 +10,8 @@
     "dev": "concurrently -n server,client -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
     "start": "npm run start -w server",
-    "db:setup": "node server/scripts/setup-db.js"
+    "db:setup": "node server/scripts/setup-db.js",
+    "schema:build": "node server/scripts/generate-schema.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

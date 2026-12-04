@@ -1,5 +1,6 @@
 -- Bus Booking schema
 -- Ids are generated in the application with crypto.randomUUID(); no extension needed.
+-- After editing this file, run `npm run schema:build` to regenerate server/schema.js.
 
 CREATE TABLE IF NOT EXISTS areas (
   id         UUID PRIMARY KEY,

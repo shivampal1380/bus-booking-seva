@@ -11,7 +11,7 @@ import passengerRoutes from './routes/passengers.js';
 import areaRoutes from './routes/areas.js';
 import fareRoutes from './routes/fares.js';
 import userRoutes from './routes/users.js';
-import { ensureDefaultUsers } from './controllers/users.js';
+import { ensureDatabase } from './bootstrap.js';
 import { attachUser, requireAuth } from './middleware/auth.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
@@ -60,6 +60,17 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// Apply the idempotent schema and seed accounts on the first request.
+// Cached after success, so this is a no-op for warm instances.
+app.use(async (req, res, next) => {
+  try {
+    await ensureDatabase();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/passengers', requireAuth, passengerRoutes);
 app.use('/api/areas', requireAuth, areaRoutes);
@@ -98,9 +109,9 @@ if (existsSync(clientDist)) {
 app.use(errorHandler);
 
 try {
-  await ensureDefaultUsers();
+  await ensureDatabase();
 } catch (err) {
-  console.error('Unable to seed default users:', err.message);
+  console.error('Unable to prepare the database:', err.message);
 }
 
 app.listen(config.port, () => {
