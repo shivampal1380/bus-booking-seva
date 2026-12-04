@@ -23,8 +23,17 @@ const cookieSecure =
   process.env.COOKIE_SECURE === 'true' ||
   (process.env.COOKIE_SECURE !== 'false' && (isProduction || cookieSameSite === 'None'));
 
+// Vercel Postgres / Neon integrations expose different names. Prefer
+// DATABASE_URL, then the pooled POSTGRES_URL, then the direct URL.
+const databaseUrl =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL ||
+  process.env.POSTGRES_URL_NON_POOLING ||
+  process.env.POSTGRES_PRISMA_URL ||
+  '';
+
 export const config = {
-  databaseUrl: process.env.DATABASE_URL || '',
+  databaseUrl,
   port: Number(process.env.PORT) || 5000,
   sessionSecret: process.env.SESSION_SECRET || 'bus-booking-dev-secret-change-me',
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
