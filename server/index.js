@@ -36,6 +36,8 @@ app.use(
     origin: (origin, callback) =>
       callback(null, !origin || !config.corsOrigins.length || isAllowedOrigin(origin)),
     credentials: true,
+    // Cache preflight (POST/PUT/DELETE) results so browsers skip them for a day.
+    maxAge: 86400,
   })
 );
 

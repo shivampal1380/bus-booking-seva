@@ -3,15 +3,19 @@
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 async function request(path, options = {}) {
+  // Only declare a JSON body when there is one. A Content-Type on a GET turns
+  // a CORS "simple" request into a preflighted one, doubling every round trip.
+  const headers = { ...(options.headers || {}) };
+  if (options.body !== undefined && options.body !== null && !('Content-Type' in headers)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
   let response;
   try {
     response = await fetch(`${API_BASE}/api${path}`, {
       ...options,
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {}),
-      },
+      headers,
     });
   } catch (err) {
     const error = new Error('Cannot reach the server. Check that the API is running.');

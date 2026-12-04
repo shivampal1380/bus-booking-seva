@@ -2,6 +2,13 @@
 -- Ids are generated in the application with crypto.randomUUID(); no extension needed.
 -- After editing this file, run `npm run schema:build` to regenerate server/schema.js.
 
+-- Internal bookkeeping (schema version marker, etc.). Also created by bootstrap.js.
+CREATE TABLE IF NOT EXISTS app_meta (
+  key        VARCHAR(60) PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS areas (
   id         UUID PRIMARY KEY,
   name       VARCHAR(100) NOT NULL UNIQUE,
