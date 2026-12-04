@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function AreasConfig({ areas, loading, error, onAdd, onDelete }) {
+export default function AreasConfig({ areas, loading, error, eventName = 'this event', onAdd, onDelete }) {
   const [name, setName] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -29,7 +29,7 @@ export default function AreasConfig({ areas, loading, error, onAdd, onDelete }) 
       <div className="card-header">
         <div>
           <h2>Areas</h2>
-          <p>Add pickup areas here. They become options in the Registration area dropdown.</p>
+          <p>Pickup areas for {eventName}. These become options in the Registration area dropdown for this event only.</p>
         </div>
         <span className="counter">{areas.length}</span>
       </div>
@@ -60,7 +60,7 @@ export default function AreasConfig({ areas, loading, error, onAdd, onDelete }) 
       {loading ? (
         <p className="empty-state">Loading areas…</p>
       ) : areas.length === 0 ? (
-        <p className="empty-state">No areas configured yet. Add one above.</p>
+        <p className="empty-state">No areas configured for {eventName} yet. Add one above.</p>
       ) : (
         <div className="table-wrap">
           <table className="data-table compact">

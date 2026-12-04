@@ -9,11 +9,24 @@ CREATE TABLE IF NOT EXISTS app_meta (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Pickup areas are configured separately for each event.
 CREATE TABLE IF NOT EXISTS areas (
   id         UUID PRIMARY KEY,
-  name       VARCHAR(100) NOT NULL UNIQUE,
+  name       VARCHAR(100) NOT NULL,
+  event_key  VARCHAR(30) NOT NULL DEFAULT 'advance-sewa',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migrate databases created before areas were event-scoped.
+ALTER TABLE areas ADD COLUMN IF NOT EXISTS event_key VARCHAR(30);
+UPDATE areas SET event_key = 'advance-sewa' WHERE event_key IS NULL;
+ALTER TABLE areas ALTER COLUMN event_key SET NOT NULL;
+ALTER TABLE areas ALTER COLUMN event_key SET DEFAULT 'advance-sewa';
+ALTER TABLE areas DROP CONSTRAINT IF EXISTS areas_name_key;
+ALTER TABLE areas DROP CONSTRAINT IF EXISTS chk_areas_event_key;
+ALTER TABLE areas ADD CONSTRAINT chk_areas_event_key
+  CHECK (event_key IN ('advance-sewa', 'sant-samagam'));
+CREATE UNIQUE INDEX IF NOT EXISTS areas_event_name_key ON areas (event_key, lower(name));
 
 -- Login accounts. Default admin/user rows are seeded from .env on first start.
 CREATE TABLE IF NOT EXISTS users (

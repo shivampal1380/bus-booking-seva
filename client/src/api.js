@@ -76,13 +76,15 @@ export const api = {
       body: JSON.stringify(passenger),
     }),
   deletePassenger: (id) => request(`/passengers/${id}`, { method: 'DELETE' }),
-  listAreas: () => request('/areas'),
-  createArea: (name) =>
-    request('/areas', {
+  listAreas: (eventKey) =>
+    request(`/areas?eventKey=${encodeURIComponent(eventKey)}`),
+  createArea: (name, eventKey) =>
+    request(`/areas?eventKey=${encodeURIComponent(eventKey)}`, {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
-  deleteArea: (id) => request(`/areas/${id}`, { method: 'DELETE' }),
+  deleteArea: (id, eventKey) =>
+    request(`/areas/${id}?eventKey=${encodeURIComponent(eventKey)}`, { method: 'DELETE' }),
   getFareConfig: (eventKey) =>
     request(`/fare-config?eventKey=${encodeURIComponent(eventKey)}`),
   updateFareConfig: (eventKey, farePerDay) =>

@@ -236,9 +236,11 @@ export default function App() {
   }, [authUser, selectedEvent]);
 
   useEffect(() => {
-    if (!authUser) return undefined;
+    if (!authUser || !selectedEvent) return undefined;
     let active = true;
-    api.listAreas()
+    setAreasLoading(true);
+    setAreasError('');
+    api.listAreas(selectedEvent.key)
       .then((data) => {
         if (!active) return;
         const loaded = data.areas || [];
@@ -253,7 +255,7 @@ export default function App() {
         if (active) setAreasLoading(false);
       });
     return () => { active = false; };
-  }, [authUser]);
+  }, [authUser, selectedEvent]);
 
   useEffect(() => {
     if (!authUser || !selectedEvent) return undefined;
@@ -630,7 +632,7 @@ export default function App() {
 
   async function handleAddArea(name) {
     try {
-      const { area } = await api.createArea(name);
+      const { area } = await api.createArea(name, selectedEvent.key);
       setAreas((previous) => [...previous, area].sort((a, b) => a.name.localeCompare(b.name)));
       setAreasError('');
       notify('success', `Area "${area.name}" added.`);
@@ -717,7 +719,7 @@ export default function App() {
         setUsers((previous) => previous.filter((item) => item.id !== target.id));
         notify('success', `User "${target.name}" deleted.`);
       } else {
-        await api.deleteArea(target.id);
+        await api.deleteArea(target.id, selectedEvent.key);
         const next = areas.filter((item) => item.id !== target.id);
         setAreas(next);
         clearStaleAreas(next);
@@ -932,6 +934,7 @@ export default function App() {
               areas={areas}
               loading={areasLoading}
               error={areasError}
+              eventName={selectedEvent.name}
               onAdd={handleAddArea}
               onDelete={requestDeleteArea}
             />
