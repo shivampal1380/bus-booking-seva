@@ -1,0 +1,714 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../api.js';
+import CalendarPicker from './CalendarPicker.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
+import Field from './Field.jsx';
+import PassengerForm from './PassengerForm.jsx';
+import {
+  applyPassengerPatch,
+  describeJourney,
+  FARE_STATUSES,
+  formatDate,
+  fromRecord,
+  PASSENGER_TYPES,
+  toPayload,
+  validatePassenger,
+} from '../utils/passenger.js';
+
+const FILTER_MODES = ['Single', 'Range', 'All'];
+const EMPTY_FILTERS = {
+  name: '',
+  passengerType: '',
+  area: '',
+  fareStatus: '',
+  paymentDate: '',
+  transactionId: '',
+};
+const money = (value) =>
+  value === null || value === undefined || value === '' ? '—' : `₹${Number(value).toFixed(2)}`;
+
+function fareForDate(passenger, date) {
+  const fare = (Array.isArray(passenger.dateFares) ? passenger.dateFares : []).find(
+    (item) => item.date === date
+  );
+  return (
+    fare || {
+      fareStatus: passenger.fareStatus,
+      fareAmount: passenger.fareAmount,
+      paymentDate: passenger.paymentDate,
+      transactionId: passenger.transactionId,
+    }
+  );
+}
+
+export default function JourneyDateReport({
+  areas = [],
+  canEdit = false,
+  eventKey = 'advance-sewa',
+  eventName = 'Advance Sewa',
+  farePerDay = 190,
+  onPassengerUpdated,
+  onPassengerDeleted,
+}) {
+  const [filterMode, setFilterMode] = useState('Range');
+  const [dates, setDates] = useState([]);
+  const [rows, setRows] = useState([]);
+  const [range, setRange] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [downloaded, setDownloaded] = useState('');
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [editing, setEditing] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [actionNotice, setActionNotice] = useState('');
+  const editNameRef = useRef(null);
+  const isEditing = Boolean(editing);
+
+  useEffect(() => {
+    if (!isEditing) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !savingEdit) {
+        setEditing(null);
+        setEditError('');
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isEditing, savingEdit]);
+
+  useEffect(() => {
+    if (isEditing) editNameRef.current?.focus();
+  }, [isEditing]);
+
+  function updateFilter(field) {
+    return (event) => {
+      const value = event.target.value;
+      setFilters((current) => ({ ...current, [field]: value }));
+      setDownloaded('');
+    };
+  }
+
+  function updateNumericFilter(field, maxLength = 100) {
+    return (event) => {
+      const value = event.target.value.replace(/\D/g, '').slice(0, maxLength);
+      setFilters((current) => ({ ...current, [field]: value }));
+      setDownloaded('');
+    };
+  }
+
+  function handleClearFilters() {
+    setFilters({ ...EMPTY_FILTERS });
+    setDownloaded('');
+    setActionNotice('');
+  }
+
+  function handleModeChange(nextMode) {
+    setFilterMode(nextMode);
+    setDates([]);
+    setRows([]);
+    setRange(null);
+    setSearched(false);
+    setError('');
+    setDownloaded('');
+    setActionNotice('');
+    setFilters({ ...EMPTY_FILTERS });
+  }
+
+  function handleClear() {
+    setDates([]);
+    setRows([]);
+    setRange(null);
+    setSearched(false);
+    setError('');
+    setDownloaded('');
+    setActionNotice('');
+    setFilters({ ...EMPTY_FILTERS });
+  }
+
+  async function handleSearch() {
+    if (filterMode !== 'All' && !dates.length) {
+      setError('Select at least one journey date.');
+      return;
+    }
+
+    const showAll = filterMode === 'All';
+    const from = dates[0];
+    const to = filterMode === 'Single' ? from : dates[dates.length - 1];
+    setLoading(true);
+    setError('');
+    setDownloaded('');
+    setActionNotice('');
+    try {
+      const data = showAll
+        ? await api.listAllPassengers(eventKey)
+        : await api.listPassengersByDate(from, to, eventKey);
+      setRows(data.passengers || []);
+      setRange(showAll ? null : { from: data.from, to: data.to });
+      setSearched(true);
+    } catch (err) {
+      setError(err.message || 'Unable to load the report.');
+      setRows([]);
+      setSearched(false);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function openEditDialog(row) {
+    setEditing({
+      id: row.id,
+      draft: fromRecord(row),
+      errors: {},
+    });
+    setEditError('');
+    setActionNotice('');
+  }
+
+  function closeEditDialog() {
+    if (savingEdit) return;
+    setEditing(null);
+    setEditError('');
+  }
+
+  function updateEditDraft(patch) {
+    setEditing((previous) => {
+      if (!previous) return previous;
+      return {
+        ...previous,
+        draft: applyPassengerPatch(previous.draft, patch),
+        errors: {},
+      };
+    });
+    setEditError('');
+  }
+
+  async function handleEditSubmit(event) {
+    event.preventDefault();
+    if (!editing || savingEdit) return;
+
+    const found = validatePassenger(editing.draft);
+    if (Object.keys(found).length) {
+      setEditing((previous) => (previous ? { ...previous, errors: found } : previous));
+      setEditError('Fix the highlighted fields before saving.');
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError('');
+    setActionNotice('');
+    try {
+      const { passenger } = await api.updatePassenger(
+        editing.id,
+        toPayload(editing.draft, eventKey)
+      );
+      const matchingDates =
+        filterMode === 'All'
+          ? passenger.journeyDates || []
+          : range
+            ? (passenger.journeyDates || []).filter((date) => date >= range.from && date <= range.to)
+            : [];
+
+      setRows((previous) => {
+        const next = previous.filter((item) => item.id !== passenger.id);
+        if (matchingDates.length) next.push({ ...passenger, matchingDates });
+        return next.sort((a, b) => {
+          const aDate = a.matchingDates?.[0] || '';
+          const bDate = b.matchingDates?.[0] || '';
+          return aDate.localeCompare(bDate) || a.name.localeCompare(b.name);
+        });
+      });
+      onPassengerUpdated?.(passenger);
+      setActionNotice(`${passenger.name} updated successfully.`);
+      setEditing(null);
+    } catch (err) {
+      if (err.details && Object.keys(err.details).length) {
+        setEditing((previous) => (previous ? { ...previous, errors: err.details } : previous));
+      }
+      setEditError(err.message || 'Unable to update passenger.');
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  function requestDeleteRow(row) {
+    if (deletingId) return;
+    setDeleteTarget({
+      id: row.id,
+      name: row.name,
+      title: 'Delete passenger?',
+      message: `Delete "${row.name}" from ${eventName}?`,
+      details: 'This also removes all journey dates and fare details for this passenger.',
+      confirmLabel: 'Delete passenger',
+    });
+  }
+
+  async function handleConfirmDeleteRow() {
+    if (!deleteTarget || deletingId) return;
+    const target = deleteTarget;
+    setDeletingId(target.id);
+    setError('');
+    setActionNotice('');
+    try {
+      await api.deletePassenger(target.id);
+      setRows((previous) => previous.filter((item) => item.id !== target.id));
+      onPassengerDeleted?.(target.id);
+      setActionNotice(`${target.name} deleted successfully.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      setError(err.message || 'Unable to delete passenger.');
+    } finally {
+      setDeletingId('');
+    }
+  }
+
+  async function handleDownload() {
+    if (!searched || !visibleRows.length) return;
+
+    setDownloading(true);
+    setError('');
+    try {
+      const { default: writeExcelFile } = await import('write-excel-file/browser');
+      const header = [
+        'Journey Date', 'Name', 'Type', 'Gender', 'Contact', 'Area',
+        'Journey Type', 'Full Journey', 'Fare Status', 'Fare Amount',
+        'Payment Date', 'Transaction ID',
+      ].map((value) => ({
+        value,
+        fontWeight: 'bold',
+        backgroundColor: '#2563EB',
+        textColor: '#FFFFFF',
+        align: 'center',
+      }));
+
+      const data = visibleRows.map((row) => [
+        formatDate(row.date),
+        row.name,
+        row.passengerType || '',
+        row.gender,
+        row.contact,
+        row.area,
+        row.journeyMode,
+        describeJourney(row.journeyMode, row.journeyDates),
+        row.fare.fareStatus,
+        row.fare.fareAmount === null || row.fare.fareAmount === undefined
+          ? null
+          : { value: Number(row.fare.fareAmount), type: Number, format: '#,##0.00' },
+        row.fare.paymentDate || '',
+        row.fare.transactionId || '',
+      ]);
+
+      const suffix = !range
+        ? 'all-dates'
+        : range.from === range.to ? range.from : `${range.from}_to_${range.to}`;
+      const fileName = `${eventKey}_journey-report_${suffix}${hasFilters ? '_filtered' : ''}.xlsx`;
+
+      await writeExcelFile([header, ...data], {
+        sheet: eventName.slice(0, 31),
+        columns: [
+          { width: 20 }, { width: 22 }, { width: 12 }, { width: 10 }, { width: 14 },
+          { width: 22 }, { width: 12 }, { width: 44 }, { width: 14 }, { width: 14 },
+          { width: 14 }, { width: 22 },
+        ],
+      }).toFile(fileName);
+
+      setDownloaded(`Downloaded ${fileName}`);
+    } catch (err) {
+      setError(err.message || 'Unable to create the Excel file.');
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  const reportRows = useMemo(
+    () =>
+      rows.flatMap((passenger) =>
+        (passenger.matchingDates || []).map((date) => ({
+          ...passenger,
+          date,
+          fare: fareForDate(passenger, date),
+        }))
+      ),
+    [rows]
+  );
+  const hasFilters = Object.values(filters).some((value) => String(value).trim() !== '');
+  const visibleRows = useMemo(() => {
+    const name = filters.name.trim().toLowerCase();
+    const transactionId = filters.transactionId.trim().toLowerCase();
+    return reportRows.filter(
+      (row) =>
+        (!name || row.name.toLowerCase().includes(name)) &&
+        (!filters.passengerType || row.passengerType === filters.passengerType) &&
+        (!filters.area || row.area === filters.area) &&
+        (!filters.fareStatus || row.fare.fareStatus === filters.fareStatus) &&
+        (!filters.paymentDate || row.fare.paymentDate === filters.paymentDate) &&
+        (!transactionId || (row.fare.transactionId || '').toLowerCase().includes(transactionId))
+    );
+  }, [reportRows, filters]);
+  const areaOptions = [
+    ...new Set([
+      ...areas.map((area) => area.name),
+      ...reportRows.map((row) => row.area),
+      filters.area,
+    ].filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b));
+  const pending = visibleRows.filter((row) => row.fare.fareStatus === 'Pending').length;
+  const collected = visibleRows.reduce(
+    (total, row) =>
+      row.fare.fareStatus === 'Pending' ? total : total + (Number(row.fare.fareAmount) || 0),
+    0
+  );
+  const rangeLabel = range
+    ? range.from === range.to
+      ? formatDate(range.from)
+      : `${formatDate(range.from)} → ${formatDate(range.to)}`
+    : 'all journey dates';
+
+  return (
+    <section className="card report-card">
+      <div className="card-header">
+        <div>
+          <h2>{eventName} journey report</h2>
+          <p>Pick a date, a range, or choose All dates to list every {eventName} passenger travelling on those dates.</p>
+        </div>
+        <span className="badge badge-muted">Report</span>
+      </div>
+
+      <div className="report-toolbar">
+        <div className="field">
+          <span className="field-label">Filter type</span>
+          <div className="segmented" role="group" aria-label="Filter type">
+            {FILTER_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={filterMode === mode ? 'active' : ''}
+                aria-pressed={filterMode === mode}
+                onClick={() => handleModeChange(mode)}
+              >
+                {mode === 'Single' ? 'Single date' : mode === 'Range' ? 'Date range' : 'All dates'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filterMode === 'All' ? (
+          <Field label="Journey dates">
+            <div className="flex min-h-10 items-center rounded-lg border border-dashed border-line bg-canvas px-3 text-xs text-muted">
+              All journey dates for {eventName} are included — no date selection needed.
+            </div>
+          </Field>
+        ) : (
+          <Field label={filterMode === 'Single' ? 'Journey date' : 'Journey dates'} htmlFor="report-calendar">
+            <CalendarPicker
+              key={filterMode}
+              id="report-calendar"
+              mode={filterMode}
+              dates={dates}
+              onChange={setDates}
+            />
+          </Field>
+        )}
+
+        <div className="report-actions">
+          <button type="button" className="btn btn-primary" onClick={handleSearch} disabled={loading}>
+            {loading ? 'Loading…' : 'Show List'}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={handleClear} disabled={loading}>
+            Clear
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => window.print()}
+            disabled={!searched || loading}
+          >
+            Print
+          </button>
+          <button
+            type="button"
+            className="btn btn-excel"
+            onClick={handleDownload}
+            disabled={!searched || !visibleRows.length || loading || downloading}
+          >
+            {downloading ? 'Preparing…' : 'Download Excel'}
+          </button>
+        </div>
+      </div>
+
+      <div className="report-filters">
+        <div className="report-filters-head">
+          <div>
+            <strong>Search filters</strong>
+            <span>
+              {searched && hasFilters
+                ? `${visibleRows.length} of ${reportRows.length} rows match your filters.`
+                : hasFilters
+                  ? 'Select journey dates and click Show List to apply these filters.'
+                  : 'Filter by passenger, area, fare or payment details.'}
+            </span>
+          </div>
+          {hasFilters && (
+            <button type="button" className="btn-small btn-secondary" onClick={handleClearFilters}>
+              Reset filters
+            </button>
+          )}
+        </div>
+
+        <div className="report-filter-grid">
+          <Field label="Name" htmlFor="report-filter-name">
+            <input
+              id="report-filter-name"
+              type="search"
+              placeholder="Search name"
+              value={filters.name}
+              onChange={updateFilter('name')}
+            />
+          </Field>
+
+          <Field label="Type" htmlFor="report-filter-type">
+            <select
+              id="report-filter-type"
+              value={filters.passengerType}
+              onChange={updateFilter('passengerType')}
+            >
+              <option value="">All types</option>
+              {PASSENGER_TYPES.map((type) => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Area" htmlFor="report-filter-area">
+            <select id="report-filter-area" value={filters.area} onChange={updateFilter('area')}>
+              <option value="">All areas</option>
+              {areaOptions.map((area) => (
+                <option key={area} value={area}>{area}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Fare status" htmlFor="report-filter-status">
+            <select
+              id="report-filter-status"
+              value={filters.fareStatus}
+              onChange={updateFilter('fareStatus')}
+            >
+              <option value="">All statuses</option>
+              {FARE_STATUSES.map((status) => (
+                <option key={status} value={status}>{status}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Payment date" htmlFor="report-filter-payment-date">
+            <input
+              id="report-filter-payment-date"
+              type="date"
+              value={filters.paymentDate}
+              onChange={updateFilter('paymentDate')}
+            />
+          </Field>
+
+          <Field label="Transaction ID" htmlFor="report-filter-transaction">
+            <input
+              id="report-filter-transaction"
+              type="search"
+              inputMode="numeric"
+              maxLength={100}
+              placeholder="Search transaction ID"
+              value={filters.transactionId}
+              onChange={updateNumericFilter('transactionId')}
+            />
+          </Field>
+        </div>
+      </div>
+
+      {error && <div className="banner banner-error">{error}</div>}
+      {actionNotice && <div className="download-note">✓ {actionNotice}</div>}
+      {downloaded && <div className="download-note">✓ {downloaded}</div>}
+
+      {searched && (
+        <>
+          <div className="report-period">
+            Showing <strong>{eventName}</strong> passenger fares for <strong>{rangeLabel}</strong>
+          </div>
+
+          <div className="report-stats">
+            <div className="stat">
+              <span>Matching journey dates</span>
+              <strong>{visibleRows.length}</strong>
+            </div>
+            <div className="stat">
+              <span>Pending fares</span>
+              <strong>{pending}</strong>
+            </div>
+            <div className="stat">
+              <span>Fare total</span>
+              <strong>₹{collected.toFixed(2)}</strong>
+            </div>
+          </div>
+
+          {reportRows.length === 0 ? (
+            <p className="empty-state">No passengers travelling on these dates.</p>
+          ) : visibleRows.length === 0 ? (
+            <p className="empty-state">No report rows match the selected filters.</p>
+          ) : (
+            <div className="table-wrap responsive-table-wrap">
+              <table className="data-table compact responsive-table report-table">
+                <thead>
+                  <tr>
+                    <th>Journey Date</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Contact</th>
+                    <th>Area</th>
+                    <th>Full Journey</th>
+                    <th>Fare Status</th>
+                    <th>Amount</th>
+                    <th>Payment Date</th>
+                    <th>Transaction ID</th>
+                    {canEdit && <th>Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row) => (
+                    <tr key={`${row.id}-${row.date}`}>
+                      <td data-label="Journey Date"><strong>{formatDate(row.date)}</strong></td>
+                      <td data-label="Name">{row.name}</td>
+                      <td data-label="Type">{row.passengerType || '—'}</td>
+                      <td data-label="Contact">{row.contact}</td>
+                      <td data-label="Area">{row.area}</td>
+                      <td data-label="Full Journey">
+                        <span className="muted">{row.journeyMode}</span>
+                        <div className="journey-summary">
+                          {describeJourney(row.journeyMode, row.journeyDates)}
+                        </div>
+                      </td>
+                      <td data-label="Fare Status">
+                        <span className={`status status-${row.fare.fareStatus?.toLowerCase() || 'none'}`}>
+                          {row.fare.fareStatus}
+                        </span>
+                      </td>
+                      <td data-label="Amount">{money(row.fare.fareAmount)}</td>
+                      <td data-label="Payment Date">{row.fare.paymentDate || '—'}</td>
+                      <td data-label="Transaction ID">{row.fare.transactionId || '—'}</td>
+                      {canEdit && (
+                        <td className="actions-cell" data-label="Actions">
+                          <button
+                            type="button"
+                            className="btn-small"
+                            onClick={() => openEditDialog(row)}
+                            disabled={savingEdit || deletingId === row.id}
+                            aria-label={`Edit ${row.name}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-small btn-danger"
+                            onClick={() => requestDeleteRow(row)}
+                            disabled={savingEdit || Boolean(deletingId)}
+                            aria-label={`Delete ${row.name}`}
+                          >
+                            {deletingId === row.id ? 'Deleting…' : 'Delete'}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+
+      {editing && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeEditDialog();
+          }}
+        >
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-edit-title"
+          >
+            <div className="modal-head">
+              <div>
+                <h2 id="report-edit-title">Edit passenger</h2>
+                <p>Update passenger details, journey dates and fare information.</p>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={closeEditDialog}
+                disabled={savingEdit}
+                aria-label="Close edit dialog"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit}>
+              <div className="modal-body">
+                {editError && <div className="banner banner-error">{editError}</div>}
+                <PassengerForm
+                  passenger={editing.draft}
+                  errors={editing.errors}
+                  onChange={(field, value) => updateEditDraft({ [field]: value })}
+                  onPatch={updateEditDraft}
+                  idPrefix="report-edit"
+                  areas={areas}
+                  farePerDay={farePerDay}
+                  nameInputRef={editNameRef}
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={closeEditDialog}
+                  disabled={savingEdit}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+                  {savingEdit ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.title}
+        message={deleteTarget?.message}
+        details={deleteTarget?.details}
+        confirmLabel={deleteTarget?.confirmLabel}
+        busy={Boolean(deletingId)}
+        onConfirm={handleConfirmDeleteRow}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </section>
+  );
+}

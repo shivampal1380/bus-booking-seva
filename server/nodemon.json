@@ -1,0 +1,6 @@
+{
+  "watch": ["."],
+  "ext": "js,json,sql",
+  "ignore": ["node_modules"],
+  "delay": 250
+}
