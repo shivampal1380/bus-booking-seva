@@ -12,7 +12,7 @@ import areaRoutes from './routes/areas.js';
 import fareRoutes from './routes/fares.js';
 import userRoutes from './routes/users.js';
 import { ensureDatabase } from './bootstrap.js';
-import { attachUser, requireAuth } from './middleware/auth.js';
+import { attachUser, requireAuth, requireAdmin } from './middleware/auth.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -60,6 +60,18 @@ app.get('/api/health', async (req, res) => {
   } catch (err) {
     res.status(503).json({ status: 'error', database: 'disconnected' });
   }
+});
+
+// TEMP diagnostic: report the database host region to admins (removed after use).
+app.get('/api/debug/db-region', requireAuth, requireAdmin, (req, res) => {
+  let host = null;
+  try {
+    host = new URL(config.databaseUrl).hostname;
+  } catch {
+    host = null;
+  }
+  const region = host?.match(/([a-z]{2}-[a-z]+-\d)/)?.[1] || null;
+  res.json({ host, region });
 });
 
 // Apply the idempotent schema and seed accounts on the first request.
