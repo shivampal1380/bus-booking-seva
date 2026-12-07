@@ -76,6 +76,7 @@ export default function JourneyDateReport({
   onPassengerDeleted,
 }) {
   const [filterMode, setFilterMode] = useState('Range');
+  const [includeStay, setIncludeStay] = useState(false);
   const [dates, setDates] = useState([]);
   const [rows, setRows] = useState([]);
   const [range, setRange] = useState(null);
@@ -160,7 +161,14 @@ export default function JourneyDateReport({
     setError('');
     setDownloaded('');
     setActionNotice('');
+    setIncludeStay(false);
     setFilters({ ...EMPTY_FILTERS });
+  }
+
+  function handleIncludeStayChange(event) {
+    setIncludeStay(event.target.checked);
+    setDownloaded('');
+    setActionNotice('');
   }
 
   async function handleSearch() {
@@ -364,38 +372,47 @@ export default function JourneyDateReport({
     }
   }
 
-  const reportRows = useMemo(
-    () =>
-      rows.flatMap((passenger) => {
-        const matchingDates = passenger.matchingDates || [];
+  const reportRows = useMemo(() => {
+    // Stay bookings are opt-in for the date-based filters. The Stay filter
+    // always shows them, while Single/Range/All only add them when the
+    // "Include Stay passengers" checkbox is ticked.
+    const showStay = filterMode === 'Stay' || includeStay;
 
-        // A stay pays one flat fare for the whole stay, so show a single entry
-        // for the passenger instead of one row per stay date.
-        if (passenger.journeyMode === 'Stay') {
-          const date = matchingDates[0];
-          if (!date) return [];
-          return [
-            {
-              ...passenger,
-              date,
-              fare: {
-                fareStatus: passenger.fareStatus || '',
-                fareAmount: passenger.fareAmount,
-                paymentDate: passenger.paymentDate || '',
-                transactionId: passenger.transactionId || '',
-              },
+    return rows.flatMap((passenger) => {
+      const matchingDates = passenger.matchingDates || [];
+
+      if (passenger.journeyMode === 'Stay' && !showStay) return [];
+
+      // A stay pays one flat fare for the whole stay, so show a single entry
+      // for the passenger instead of one row per stay date.
+      if (passenger.journeyMode === 'Stay') {
+        const date = matchingDates[0];
+        if (!date) return [];
+        return [
+          {
+            ...passenger,
+            date,
+            fare: {
+              fareStatus: passenger.fareStatus || '',
+              fareAmount: passenger.fareAmount,
+              paymentDate: passenger.paymentDate || '',
+              transactionId: passenger.transactionId || '',
             },
-          ];
-        }
+          },
+        ];
+      }
 
-        return matchingDates.map((date) => ({
-          ...passenger,
-          date,
-          fare: fareForDate(passenger, date),
-        }));
-      }),
-    [rows]
-  );
+      return matchingDates.map((date) => ({
+        ...passenger,
+        date,
+        fare: fareForDate(passenger, date),
+      }));
+    });
+  }, [rows, filterMode, includeStay]);
+  const hiddenStayCount =
+    filterMode !== 'Stay' && !includeStay
+      ? rows.filter((passenger) => passenger.journeyMode === 'Stay').length
+      : 0;
   const hasFilters = Object.values(filters).some((value) => String(value).trim() !== '');
   const visibleRows = useMemo(() => {
     const name = filters.name.trim().toLowerCase();
@@ -436,7 +453,7 @@ export default function JourneyDateReport({
       <div className="card-header">
         <div>
           <h2>{eventName} journey report</h2>
-          <p>Pick a date, a range, choose All dates to list every {eventName} passenger, or Stay to list every Stay passenger as a single entry.</p>
+          <p>Pick a date, a range, or All dates, and tick Include Stay passengers to add Stay bookings. Choose Stay to list only Stay passengers.</p>
         </div>
         <span className="badge badge-muted">Report</span>
       </div>
@@ -457,6 +474,22 @@ export default function JourneyDateReport({
               </button>
             ))}
           </div>
+          <label
+            className={`stay-toggle${filterMode === 'Stay' ? ' is-disabled' : ''}`}
+            title={
+              filterMode === 'Stay'
+                ? 'The Stay filter already shows every Stay passenger.'
+                : undefined
+            }
+          >
+            <input
+              type="checkbox"
+              checked={filterMode === 'Stay' || includeStay}
+              onChange={handleIncludeStayChange}
+              disabled={filterMode === 'Stay'}
+            />
+            <span>Include Stay passengers</span>
+          </label>
         </div>
 
         {filterMode === 'All' || filterMode === 'Stay' ? (
@@ -601,6 +634,7 @@ export default function JourneyDateReport({
         <>
           <div className="report-period">
             Showing <strong>{eventName}</strong> passenger fares for <strong>{rangeLabel}</strong>
+            {filterMode !== 'Stay' && includeStay ? ' (including Stay passengers)' : ''}
           </div>
 
           <div className="report-stats">
@@ -622,7 +656,9 @@ export default function JourneyDateReport({
             <p className="empty-state">
               {filterMode === 'Stay'
                 ? 'No Stay passengers found for this event.'
-                : 'No passengers travelling on these dates.'}
+                : hiddenStayCount > 0
+                  ? 'Stay passengers are hidden. Tick "Include Stay passengers" to include them.'
+                  : 'No passengers travelling on these dates.'}
             </p>
           ) : visibleRows.length === 0 ? (
             <p className="empty-state">No report rows match the selected filters.</p>

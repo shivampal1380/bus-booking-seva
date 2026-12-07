@@ -1337,6 +1337,35 @@ input:disabled {
   box-shadow: var(--shadow-sm);
 }
 
+.stay-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.stay-toggle input {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.stay-toggle.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.stay-toggle.is-disabled input {
+  cursor: not-allowed;
+}
+
 .report-actions {
   display: flex;
   flex-wrap: wrap;
