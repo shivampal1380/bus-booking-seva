@@ -14,7 +14,6 @@ import {
   toPayload,
   validatePassenger,
 } from '../utils/passenger.js';
-
 const FILTER_MODES = ['Single', 'Range', 'All'];
 const EMPTY_FILTERS = {
   name: '',
@@ -47,6 +46,7 @@ export default function JourneyDateReport({
   eventKey = 'advance-sewa',
   eventName = 'Advance Sewa',
   farePerDay = 190,
+  stayFare = 180,
   onPassengerUpdated,
   onPassengerDeleted,
 }) {
@@ -334,13 +334,38 @@ export default function JourneyDateReport({
 
   const reportRows = useMemo(
     () =>
-      rows.flatMap((passenger) =>
-        (passenger.matchingDates || []).map((date) => ({
-          ...passenger,
-          date,
-          fare: fareForDate(passenger, date),
-        }))
-      ),
+      rows.flatMap((passenger) => {
+        const matchingDates = passenger.matchingDates || [];
+        const isStay = passenger.journeyMode === 'Stay';
+        const firstMatch = matchingDates[0];
+
+        return matchingDates.map((date) => {
+          if (!isStay) {
+            return { ...passenger, date, fare: fareForDate(passenger, date) };
+          }
+
+          // A stay pays one flat fare for the whole stay. Show it on the first
+          // matching date only so report totals and Excel exports never double count.
+          const included = date !== firstMatch;
+          return {
+            ...passenger,
+            date,
+            fare: included
+              ? {
+                  fareStatus: 'Included',
+                  fareAmount: null,
+                  paymentDate: '',
+                  transactionId: '',
+                }
+              : {
+                  fareStatus: passenger.fareStatus || '',
+                  fareAmount: passenger.fareAmount,
+                  paymentDate: passenger.paymentDate || '',
+                  transactionId: passenger.transactionId || '',
+                },
+          };
+        });
+      }),
     [rows]
   );
   const hasFilters = Object.values(filters).some((value) => String(value).trim() !== '');
@@ -677,6 +702,7 @@ export default function JourneyDateReport({
                   idPrefix="report-edit"
                   areas={areas}
                   farePerDay={farePerDay}
+                  stayFare={stayFare}
                   nameInputRef={editNameRef}
                 />
               </div>

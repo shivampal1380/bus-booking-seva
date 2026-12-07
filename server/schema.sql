@@ -44,12 +44,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(usern
 CREATE TABLE IF NOT EXISTS fare_configs (
   event_key    VARCHAR(30) PRIMARY KEY CHECK (event_key IN ('advance-sewa', 'sant-samagam')),
   fare_per_day NUMERIC(10, 2) NOT NULL CHECK (fare_per_day > 0),
+  stay_fare    NUMERIC(10, 2) NOT NULL DEFAULT 180 CHECK (stay_fare > 0),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-INSERT INTO fare_configs (event_key, fare_per_day) VALUES
-  ('advance-sewa', 190),
-  ('sant-samagam', 190)
+-- Migrate databases created before the flat stay fare was added.
+ALTER TABLE fare_configs ADD COLUMN IF NOT EXISTS stay_fare NUMERIC(10, 2);
+UPDATE fare_configs SET stay_fare = 180 WHERE stay_fare IS NULL;
+ALTER TABLE fare_configs ALTER COLUMN stay_fare SET NOT NULL;
+ALTER TABLE fare_configs ALTER COLUMN stay_fare SET DEFAULT 180;
+ALTER TABLE fare_configs DROP CONSTRAINT IF EXISTS chk_stay_fare;
+ALTER TABLE fare_configs ADD CONSTRAINT chk_stay_fare CHECK (stay_fare > 0);
+
+INSERT INTO fare_configs (event_key, fare_per_day, stay_fare) VALUES
+  ('advance-sewa', 190, 180),
+  ('sant-samagam', 190, 180)
 ON CONFLICT (event_key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS passengers (
@@ -59,7 +68,7 @@ CREATE TABLE IF NOT EXISTS passengers (
   passenger_type  VARCHAR(20)  NOT NULL CHECK (passenger_type IN ('Satsang', 'Sewadal')),
   contact         VARCHAR(15)  NOT NULL,
   area            VARCHAR(100) NOT NULL,
-  journey_mode    VARCHAR(10)  NOT NULL CHECK (journey_mode IN ('Single', 'Range', 'Multiple')),
+  journey_mode    VARCHAR(10)  NOT NULL CHECK (journey_mode IN ('Single', 'Range', 'Multiple', 'Stay')),
   event_key       VARCHAR(30)  NOT NULL DEFAULT 'advance-sewa' CHECK (event_key IN ('advance-sewa', 'sant-samagam')),
   fare_status     VARCHAR(10)  NOT NULL CHECK (fare_status IN ('Pending', 'Cash', 'Online', 'Partial')),
   fare_amount     NUMERIC(10, 2),
@@ -141,9 +150,10 @@ BEGIN
   END IF;
 END $$;
 
+ALTER TABLE passengers DROP CONSTRAINT IF EXISTS passengers_journey_mode_check;
 ALTER TABLE passengers DROP CONSTRAINT IF EXISTS chk_journey_mode;
 ALTER TABLE passengers ADD CONSTRAINT chk_journey_mode
-  CHECK (journey_mode IN ('Single', 'Range', 'Multiple'));
+  CHECK (journey_mode IN ('Single', 'Range', 'Multiple', 'Stay'));
 
 -- Backfill the Type column for databases created before it was added.
 ALTER TABLE passengers ADD COLUMN IF NOT EXISTS passenger_type VARCHAR(20);

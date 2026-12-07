@@ -1,9 +1,10 @@
 export const GENDERS = ['Male', 'Female', 'Other'];
 export const PASSENGER_TYPES = ['Satsang', 'Sewadal'];
 export const FARE_STATUSES = ['Pending', 'Cash', 'Online', 'Partial'];
-export const JOURNEY_MODES = ['Single', 'Range', 'Multiple'];
+export const JOURNEY_MODES = ['Single', 'Range', 'Multiple', 'Stay'];
 export const COMMON_KEYS = ['contact', 'area', 'journeyMode', 'journeyDates'];
 export const FARE_PER_DAY = 190;
+export const STAY_FARE = 180;
 
 export function toISODate(date) {
   const pad = (number) => String(number).padStart(2, '0');
@@ -25,8 +26,16 @@ export function isValidDate(value) {
   );
 }
 
-export function calculateFare(dates = [], farePerDay = FARE_PER_DAY) {
+// Stay bookings are one continuous stay and pay a single flat fare, so they do
+// not use one fare row per journey date like Range/Multiple bookings do.
+export function usesDateFares(mode, dates = []) {
+  return mode !== 'Stay' && (Array.isArray(dates) ? dates : []).length > 1;
+}
+
+export function calculateFare(dates = [], farePerDay = FARE_PER_DAY, mode = 'Range', stayFare = STAY_FARE) {
   const days = [...new Set((Array.isArray(dates) ? dates : []).filter(isValidDate))].length;
+  if (!days) return 0;
+  if (mode === 'Stay') return Number(stayFare || STAY_FARE);
   return days * Number(farePerDay || FARE_PER_DAY);
 }
 
@@ -60,8 +69,9 @@ export function formatDate(value) {
 
 export function describeJourney(mode, dates = []) {
   if (!dates.length) return '—';
-  if (mode === 'Range' && dates.length > 1) {
-    return `${formatDate(dates[0])} → ${formatDate(dates[dates.length - 1])} (${dates.length} days)`;
+  if ((mode === 'Range' || mode === 'Stay') && dates.length > 1) {
+    const span = `${formatDate(dates[0])} → ${formatDate(dates[dates.length - 1])}`;
+    return mode === 'Stay' ? `${span} (${dates.length}-day stay)` : `${span} (${dates.length} days)`;
   }
   return dates.map(formatDate).join(', ');
 }
@@ -117,32 +127,36 @@ export function applyPassengerPatch(passenger, patch) {
   const dates = Array.isArray(draft.journeyDates) ? draft.journeyDates : [];
 
   draft.dateFareHistory = history;
-  draft.dateFares = dates.length > 1 ? syncDateFares(dates, history) : [];
+  draft.dateFares = usesDateFares(draft.journeyMode, dates)
+    ? syncDateFares(dates, history)
+    : [];
   return draft;
 }
 
 export function buildInitialDraft(common) {
   const journeyDates = [...(common?.journeyDates || [])];
+  const journeyMode = common?.journeyMode || 'Single';
   return {
     name: '',
     gender: '',
     passengerType: '',
     contact: common?.contact || '',
     area: common?.area || '',
-    journeyMode: common?.journeyMode || 'Single',
+    journeyMode,
     journeyDates,
     fareStatus: '',
     fareAmount: '',
     paymentDate: '',
     transactionId: '',
-    dateFares: journeyDates.length > 1 ? syncDateFares(journeyDates) : [],
+    dateFares: usesDateFares(journeyMode, journeyDates) ? syncDateFares(journeyDates) : [],
     dateFareHistory: [],
   };
 }
 
 export function fromRecord(record) {
   const journeyDates = [...(record.journeyDates || [])];
-  const isMultiDate = journeyDates.length > 1;
+  const journeyMode = record.journeyMode || 'Single';
+  const usesRows = usesDateFares(journeyMode, journeyDates);
   const storedFares = (Array.isArray(record.dateFares) ? record.dateFares : []).map((fare) => ({
     date: fare.date,
     fareStatus: fare.fareStatus || '',
@@ -156,7 +170,7 @@ export function fromRecord(record) {
     paymentDate: record.paymentDate || '',
     transactionId: record.transactionId || '',
   };
-  const dateFares = isMultiDate ? syncDateFares(journeyDates, storedFares, legacyTemplate) : [];
+  const dateFares = usesRows ? syncDateFares(journeyDates, storedFares, legacyTemplate) : [];
 
   return {
     eventKey: record.eventKey || 'advance-sewa',
@@ -165,7 +179,7 @@ export function fromRecord(record) {
     passengerType: record.passengerType || '',
     contact: record.contact || '',
     area: record.area || '',
-    journeyMode: record.journeyMode || 'Single',
+    journeyMode,
     journeyDates,
     fareStatus: record.fareStatus || '',
     fareAmount: legacyTemplate.fareAmount,
@@ -178,14 +192,14 @@ export function fromRecord(record) {
 
 export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-sewa') {
   const journeyDates = [...(passenger.journeyDates || [])].filter(isValidDate).sort();
-  const isMultiDate = journeyDates.length > 1;
+  const usesRows = usesDateFares(passenger.journeyMode, journeyDates);
   const isPending = passenger.fareStatus === 'Pending';
   const passengerAmount =
     passenger.fareAmount === '' || passenger.fareAmount === null || passenger.fareAmount === undefined
       ? null
       : Number(passenger.fareAmount);
 
-  const dateFares = isMultiDate
+  const dateFares = usesRows
     ? syncDateFares(journeyDates, passenger.dateFares || []).map((fare) => ({
         date: fare.date,
         fareStatus: fare.fareStatus || '',
@@ -208,10 +222,10 @@ export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-s
     journeyMode: passenger.journeyMode || 'Single',
     journeyDates,
     dateFares,
-    fareStatus: isMultiDate ? 'Pending' : passenger.fareStatus || '',
-    fareAmount: isMultiDate || isPending ? null : passengerAmount,
-    paymentDate: isMultiDate || isPending ? null : passenger.paymentDate || null,
-    transactionId: isMultiDate || passenger.fareStatus !== 'Online' ? null : (passenger.transactionId || '').trim(),
+    fareStatus: usesRows ? 'Pending' : passenger.fareStatus || '',
+    fareAmount: usesRows || isPending ? null : passengerAmount,
+    paymentDate: usesRows || isPending ? null : passenger.paymentDate || null,
+    transactionId: usesRows || passenger.fareStatus !== 'Online' ? null : (passenger.transactionId || '').trim(),
   };
 }
 
@@ -269,16 +283,19 @@ export function validatePassenger(passenger) {
   else if (dates.length !== rawDates.length) errors.journeyDates = 'Journey dates must be valid and unique.';
   else if (passenger.journeyMode === 'Single' && dates.length !== 1) {
     errors.journeyDates = 'Select exactly one date for a single journey.';
-  } else if (passenger.journeyMode === 'Range') {
+  } else if (passenger.journeyMode === 'Range' || passenger.journeyMode === 'Stay') {
     const consecutive = dates.every(
       (date, index) => index === 0 || expandRange(dates[index - 1], date).length === 2
     );
     if (dates.length < 2 || !consecutive) {
-      errors.journeyDates = 'A range must be consecutive dates, e.g. 31-Dec-2026 to 02-Jan-2027.';
+      errors.journeyDates =
+        passenger.journeyMode === 'Stay'
+          ? 'A stay must be consecutive dates, e.g. 31-Dec-2026 to 02-Jan-2027.'
+          : 'A range must be consecutive dates, e.g. 31-Dec-2026 to 02-Jan-2027.';
     }
   }
 
-  if (dates.length > 1) {
+  if (usesDateFares(passenger.journeyMode, dates)) {
     const rawFares = Array.isArray(passenger.dateFares) ? passenger.dateFares : [];
     const byDate = new Map();
     let structuralError = '';

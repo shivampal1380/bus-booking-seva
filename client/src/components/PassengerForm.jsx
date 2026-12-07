@@ -9,6 +9,8 @@ import {
   formatFare,
   GENDERS,
   PASSENGER_TYPES,
+  STAY_FARE,
+  usesDateFares,
 } from '../utils/passenger.js';
 
 export default function PassengerForm({
@@ -20,13 +22,20 @@ export default function PassengerForm({
   idPrefix,
   areas = [],
   farePerDay = FARE_PER_DAY,
+  stayFare = STAY_FARE,
 }) {
   const isPending = passenger.fareStatus === 'Pending';
   const showPayment = ['Cash', 'Online', 'Partial'].includes(passenger.fareStatus);
   const showTransaction = passenger.fareStatus === 'Online';
   const prefix = idPrefix || 'passenger';
-  const calculatedFare = calculateFare(passenger.journeyDates, farePerDay);
-  const isMultiDate = (passenger.journeyDates || []).length > 1;
+  const isStay = passenger.journeyMode === 'Stay';
+  const calculatedFare = calculateFare(
+    passenger.journeyDates,
+    farePerDay,
+    passenger.journeyMode,
+    stayFare
+  );
+  const usesDateRows = usesDateFares(passenger.journeyMode, passenger.journeyDates || []);
 
   const change = (field) => (event) => onChange(field, event.target.value);
   const changeDigits = (field, maxLength) => (event) =>
@@ -114,16 +123,18 @@ export default function PassengerForm({
           modeError={errors.journeyMode}
           datesError={errors.journeyDates}
           farePerDay={farePerDay}
+          stayFare={stayFare}
         />
       </div>
 
       <div className="form-section">
         <div className="section-label">
           <span>03</span> Fare &amp; payment
-          {isMultiDate && <small className="section-note"> · recorded for each journey date</small>}
+          {usesDateRows && <small className="section-note"> · recorded for each journey date</small>}
+          {isStay && <small className="section-note"> · one flat fare for the whole stay</small>}
         </div>
 
-        {isMultiDate ? (
+        {usesDateRows ? (
           <DateFares
             dates={passenger.journeyDates || []}
             fares={passenger.dateFares || []}
@@ -177,7 +188,9 @@ export default function PassengerForm({
                   >
                     Use {formatFare(calculatedFare)}
                     <small>
-                      {passenger.journeyDates.length} {passenger.journeyDates.length === 1 ? 'day' : 'days'} × {formatFare(farePerDay)}
+                      {isStay
+                        ? `${passenger.journeyDates.length} ${passenger.journeyDates.length === 1 ? 'day' : 'days'} · flat stay fare`
+                        : `${passenger.journeyDates.length} ${passenger.journeyDates.length === 1 ? 'day' : 'days'} × ${formatFare(farePerDay)}`}
                     </small>
                   </button>
                 )}

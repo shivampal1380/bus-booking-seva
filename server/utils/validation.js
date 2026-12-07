@@ -1,7 +1,7 @@
 export const GENDERS = ['Male', 'Female', 'Other'];
 export const PASSENGER_TYPES = ['Satsang', 'Sewadal'];
 export const FARE_STATUSES = ['Pending', 'Cash', 'Online', 'Partial'];
-export const JOURNEY_MODES = ['Single', 'Range', 'Multiple'];
+export const JOURNEY_MODES = ['Single', 'Range', 'Multiple', 'Stay'];
 export const EVENT_KEYS = ['advance-sewa', 'sant-samagam'];
 export const DEFAULT_EVENT_KEY = 'advance-sewa';
 
@@ -155,12 +155,16 @@ export function validateAreaName(input) {
 }
 
 /**
- * Validates and normalizes the per-day fare setting for an event.
+ * Validates and normalizes the per-day and flat stay fares for an event.
+ * `stayFare` may be omitted by older clients; in that case it is left unchanged.
  */
 export function validateFareConfig(input) {
-  const raw = input && typeof input === 'object' ? input.farePerDay : input;
+  const source = input && typeof input === 'object' ? input : {};
+  const raw = source.farePerDay;
+  const rawStay = source.stayFare;
   const errors = {};
   let farePerDay = null;
+  let stayFare = null;
 
   if (raw === undefined || raw === null || asString(raw) === '') {
     errors.farePerDay = 'Fare per day is required.';
@@ -175,7 +179,18 @@ export function validateFareConfig(input) {
     }
   }
 
-  return { value: { farePerDay }, errors };
+  if (rawStay !== undefined && rawStay !== null && asString(rawStay) !== '') {
+    const amount = Number(rawStay);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      errors.stayFare = 'Stay fare must be a number greater than 0.';
+    } else if (amount > 100000) {
+      errors.stayFare = 'Stay fare must be 100000 or less.';
+    } else {
+      stayFare = Math.round(amount * 100) / 100;
+    }
+  }
+
+  return { value: { farePerDay, stayFare }, errors };
 }
 
 /**
@@ -229,12 +244,18 @@ export function validatePassenger(input) {
     errors.journeyDates = `Select no more than ${MAX_JOURNEY_DATES} journey dates.`;
   } else if (journeyMode === 'Single' && dates.length !== 1) {
     errors.journeyDates = 'Select exactly one date for a single journey.';
-  } else if (journeyMode === 'Range' && (dates.length < 2 || !isConsecutive(dates))) {
-    errors.journeyDates = 'A range must be consecutive dates, e.g. 31-Dec-2026 to 02-Jan-2027.';
+  } else if (
+    (journeyMode === 'Range' || journeyMode === 'Stay') &&
+    (dates.length < 2 || !isConsecutive(dates))
+  ) {
+    errors.journeyDates =
+      journeyMode === 'Stay'
+        ? 'A stay must be consecutive dates, e.g. 31-Dec-2026 to 02-Jan-2027.'
+        : 'A range must be consecutive dates, e.g. 31-Dec-2026 to 02-Jan-2027.';
   }
   value.journeyDates = dates;
 
-  if (dates.length > 1) {
+  if (dates.length > 1 && journeyMode !== 'Stay') {
     const rawFares = Array.isArray(source.dateFares) ? source.dateFares : [];
     const byDate = new Map();
     let structuralError = '';

@@ -8,6 +8,7 @@ import {
   describeJourney,
   FARE_PER_DAY,
   fromRecord,
+  STAY_FARE,
   toPayload,
   validatePassenger,
 } from './utils/passenger.js';
@@ -169,6 +170,7 @@ export default function App() {
   const [areasLoading, setAreasLoading] = useState(true);
   const [areasError, setAreasError] = useState('');
   const [farePerDay, setFarePerDay] = useState(FARE_PER_DAY);
+  const [stayFare, setStayFare] = useState(STAY_FARE);
   const [fareLoading, setFareLoading] = useState(true);
   const [fareError, setFareError] = useState('');
   const [users, setUsers] = useState([]);
@@ -276,7 +278,9 @@ export default function App() {
       .then((data) => {
         if (!active) return;
         const value = Number(data.fareConfig?.farePerDay);
+        const stayValue = Number(data.fareConfig?.stayFare);
         setFarePerDay(Number.isFinite(value) && value > 0 ? value : FARE_PER_DAY);
+        setStayFare(Number.isFinite(stayValue) && stayValue > 0 ? stayValue : STAY_FARE);
         setFareError('');
       })
       .catch((err) => {
@@ -411,6 +415,7 @@ export default function App() {
     setAreasLoading(true);
     setFareLoading(true);
     setFarePerDay(FARE_PER_DAY);
+    setStayFare(STAY_FARE);
     setFareError('');
     setUsers([]);
     setUsersError('');
@@ -439,6 +444,7 @@ export default function App() {
     resetSavedPaging();
     setAreas([]);
     setFarePerDay(FARE_PER_DAY);
+    setStayFare(STAY_FARE);
     setFareLoading(false);
     setFareError('');
     setUsers([]);
@@ -461,6 +467,7 @@ export default function App() {
     setLoadError('');
     setLoading(true);
     setFarePerDay(FARE_PER_DAY);
+    setStayFare(STAY_FARE);
     setFareLoading(true);
     setFareError('');
     setCards([makeCard(common)]);
@@ -478,6 +485,7 @@ export default function App() {
     setLoadError('');
     setLoading(false);
     setFarePerDay(FARE_PER_DAY);
+    setStayFare(STAY_FARE);
     setFareLoading(false);
     setFareError('');
     setCards([makeCard(DEFAULT_COMMON)]);
@@ -679,13 +687,18 @@ export default function App() {
     }
   }
 
-  async function handleSaveFare(amount) {
+  async function handleSaveFare(amount, stayAmount) {
     try {
-      const { fareConfig } = await api.updateFareConfig(selectedEvent.key, amount);
+      const { fareConfig } = await api.updateFareConfig(selectedEvent.key, amount, stayAmount);
       const value = Number(fareConfig?.farePerDay);
+      const stayValue = Number(fareConfig?.stayFare);
       setFarePerDay(Number.isFinite(value) && value > 0 ? value : amount);
+      setStayFare(Number.isFinite(stayValue) && stayValue > 0 ? stayValue : stayAmount);
       setFareError('');
-      notify('success', `Fare per day updated to ₹${Number(amount).toFixed(2)}.`);
+      notify(
+        'success',
+        `Fares updated — ₹${Number(amount).toFixed(2)} per day, ₹${Number(stayAmount).toFixed(2)} flat stay.`
+      );
       return null;
     } catch (err) {
       const message = err.message || 'Unable to update fare configuration.';
@@ -894,7 +907,13 @@ export default function App() {
       ) : activeTab === 'registration' ? (
       <main className="layout">
         <div className="column">
-          <CommonFields values={common} onChange={handleCommonChange} areas={areas} />
+          <CommonFields
+            values={common}
+            onChange={handleCommonChange}
+            areas={areas}
+            farePerDay={farePerDay}
+            stayFare={stayFare}
+          />
 
           <div className="cards-stack">
             {cards.map((card, index) => (
@@ -925,6 +944,7 @@ export default function App() {
                   idPrefix={card.key}
                   areas={areas}
                   farePerDay={farePerDay}
+                  stayFare={stayFare}
                   nameInputRef={card.key === cards[cards.length - 1].key ? nameInputRef : undefined}
                 />
               </section>
@@ -968,6 +988,7 @@ export default function App() {
             eventKey={selectedEvent.key}
             eventName={selectedEvent.name}
             farePerDay={farePerDay}
+            stayFare={stayFare}
             onPassengerUpdated={handleReportPassengerUpdated}
             onPassengerDeleted={handleReportPassengerDeleted}
           />
@@ -990,6 +1011,7 @@ export default function App() {
           <div className="column">
             <FareConfig
               farePerDay={farePerDay}
+              stayFare={stayFare}
               loading={fareLoading}
               error={fareError}
               eventName={selectedEvent.name}
@@ -1048,6 +1070,7 @@ export default function App() {
                   idPrefix="registration-edit"
                   areas={areas}
                   farePerDay={farePerDay}
+                  stayFare={stayFare}
                   nameInputRef={editNameRef}
                 />
               </div>

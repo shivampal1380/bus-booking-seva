@@ -38,10 +38,10 @@ function firstOfMonth(iso) {
 function labelFor(mode, dates) {
   const kind = String(mode).toLowerCase();
   if (kind === 'single') return dates[0] ? formatDate(dates[0]) : 'Select date';
-  if (kind === 'range') {
+  if (kind === 'range' || kind === 'stay') {
     if (dates.length > 1) return `${formatDate(dates[0])} → ${formatDate(dates[dates.length - 1])}`;
     if (dates.length === 1) return `${formatDate(dates[0])} → select end`;
-    return 'Select date range';
+    return kind === 'stay' ? 'Select stay dates' : 'Select date range';
   }
   if (dates.length) return `${dates.length} date${dates.length === 1 ? '' : 's'} selected`;
   return 'Select dates';
@@ -54,7 +54,9 @@ export default function CalendarPicker({ mode, dates, onChange, id }) {
   const rootRef = useRef(null);
 
   const selected = dates || [];
-  const kind = String(mode).toLowerCase();
+  const rawKind = String(mode).toLowerCase();
+  // A stay selects a continuous start→end span just like a range.
+  const kind = rawKind === 'stay' ? 'range' : rawKind;
   const today = todayISO();
 
   useEffect(() => {
@@ -121,9 +123,13 @@ export default function CalendarPicker({ mode, dates, onChange, id }) {
   const hint = kind === 'multiple'
     ? 'Click dates to add/remove, e.g. 31 Dec and 02 Jan (alternate days).'
     : kind === 'range'
-      ? rangeStart
-        ? 'Now click the end date — 2, 4 or more continuous days are supported.'
-        : 'Click the start date, then the end date.'
+      ? rawKind === 'stay'
+        ? rangeStart
+          ? 'Now click the last day of the stay. One flat stay fare applies.'
+          : 'Click the first day of the stay, then the last day.'
+        : rangeStart
+          ? 'Now click the end date — 2, 4 or more continuous days are supported.'
+          : 'Click the start date, then the end date.'
       : 'Click a date to select it.';
 
   return (

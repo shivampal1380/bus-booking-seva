@@ -7,12 +7,14 @@ import {
   FARE_PER_DAY,
   formatFare,
   JOURNEY_MODES,
+  STAY_FARE,
 } from '../utils/passenger.js';
 
 const LABELS = {
   Single: 'Date of journey',
   Range: 'Journey range',
   Multiple: 'Journey dates',
+  Stay: 'Stay dates',
 };
 
 export default function JourneyDates({
@@ -23,15 +25,17 @@ export default function JourneyDates({
   modeError,
   datesError,
   farePerDay = FARE_PER_DAY,
+  stayFare = STAY_FARE,
 }) {
-  const calculatedFare = calculateFare(dates, farePerDay);
+  const isStay = mode === 'Stay';
+  const calculatedFare = calculateFare(dates, farePerDay, mode, stayFare);
   const days = dates.length;
 
   function handleModeChange(event) {
     const nextMode = event.target.value;
     let nextDates = [...dates];
     if (nextMode === 'Single') nextDates = dates.slice(0, 1);
-    else if (nextMode === 'Range' && dates.length > 1) {
+    else if ((nextMode === 'Range' || nextMode === 'Stay') && dates.length > 1) {
       nextDates = expandRange(dates[0], dates[dates.length - 1]);
     }
     onChange({ journeyMode: nextMode, journeyDates: nextDates });
@@ -44,7 +48,7 @@ export default function JourneyDates({
           label="Journey type"
           htmlFor={idPrefix + '-mode'}
           error={modeError}
-          hint="Range = continuous days; Multiple = separate or alternate days"
+          hint="Range = daily up/down; Stay = one flat fare for a continuous stay; Multiple = separate days"
           required
         >
           <select id={idPrefix + '-mode'} value={mode} onChange={handleModeChange}>
@@ -72,9 +76,13 @@ export default function JourneyDates({
 
       {calculatedFare > 0 && (
         <div className="fare-preview">
-          <span>Calculated fare</span>
+          <span>{isStay ? 'Flat stay fare' : 'Calculated fare'}</span>
           <strong>{formatFare(calculatedFare)}</strong>
-          <small>{days} {days === 1 ? 'day' : 'days'} × {formatFare(farePerDay)}</small>
+          <small>
+            {isStay
+              ? `${days} ${days === 1 ? 'day' : 'days'} · one payment for the whole stay`
+              : `${days} ${days === 1 ? 'day' : 'days'} × ${formatFare(farePerDay)}`}
+          </small>
         </div>
       )}
     </div>

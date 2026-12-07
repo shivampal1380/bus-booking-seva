@@ -1298,6 +1298,11 @@ input:disabled {
   color: #b91c1c;
 }
 
+.status-included {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
 /* ---------- Reports & configuration ---------- */
 
 .report-toolbar {

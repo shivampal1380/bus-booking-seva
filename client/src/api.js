@@ -87,10 +87,10 @@ export const api = {
     request(`/areas/${id}?eventKey=${encodeURIComponent(eventKey)}`, { method: 'DELETE' }),
   getFareConfig: (eventKey) =>
     request(`/fare-config?eventKey=${encodeURIComponent(eventKey)}`),
-  updateFareConfig: (eventKey, farePerDay) =>
+  updateFareConfig: (eventKey, farePerDay, stayFare) =>
     request(`/fare-config?eventKey=${encodeURIComponent(eventKey)}`, {
       method: 'PUT',
-      body: JSON.stringify({ farePerDay }),
+      body: JSON.stringify({ farePerDay, stayFare }),
     }),
   listUsers: () => request('/users'),
   createUser: (user) =>
