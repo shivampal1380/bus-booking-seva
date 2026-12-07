@@ -3,7 +3,7 @@ import Field from './Field.jsx';
 import AreaSelect from './AreaSelect.jsx';
 import JourneyDates from './JourneyDates.jsx';
 
-export default function CommonFields({ values, onChange, areas = [], farePerDay, stayFare }) {
+export default function CommonFields({ values, onChange, areas = [], farePerDay, stayFare, eventKey }) {
   const [expanded, setExpanded] = useState(
     () => typeof window === 'undefined' || !window.matchMedia('(max-width: 620px)').matches
   );
@@ -68,6 +68,7 @@ export default function CommonFields({ values, onChange, areas = [], farePerDay,
           idPrefix="common-journey"
           farePerDay={farePerDay}
           stayFare={stayFare}
+          eventKey={eventKey}
         />
       </div>
     </section>

@@ -6,6 +6,12 @@ export const COMMON_KEYS = ['contact', 'area', 'journeyMode', 'journeyDates'];
 export const FARE_PER_DAY = 190;
 export const STAY_FARE = 180;
 
+// advance-sewa stays run over the New Year period, so selecting Stay prefills
+// the stay span instead of making the user pick both dates by hand.
+export const STAY_DATE_PRESETS = {
+  'advance-sewa': { start: '2026-12-31', end: '2027-01-03' },
+};
+
 export function toISODate(date) {
   const pad = (number) => String(number).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -55,6 +61,13 @@ export function expandRange(start, end) {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return dates;
+}
+
+// The prefilled stay span for an event, or an empty list when it has none.
+export function stayPresetDates(eventKey) {
+  const preset = STAY_DATE_PRESETS[eventKey];
+  if (!preset) return [];
+  return expandRange(preset.start, preset.end);
 }
 
 export function formatDate(value) {

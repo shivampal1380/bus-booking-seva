@@ -488,6 +488,7 @@ export default function App() {
     setStayFare(STAY_FARE);
     setFareLoading(false);
     setFareError('');
+    setCommon({ ...DEFAULT_COMMON });
     setCards([makeCard(DEFAULT_COMMON)]);
     setEditCard(null);
     setEditingId(null);
@@ -913,6 +914,7 @@ export default function App() {
             areas={areas}
             farePerDay={farePerDay}
             stayFare={stayFare}
+            eventKey={selectedEvent.key}
           />
 
           <div className="cards-stack">
@@ -945,6 +947,7 @@ export default function App() {
                   areas={areas}
                   farePerDay={farePerDay}
                   stayFare={stayFare}
+                  eventKey={selectedEvent.key}
                   nameInputRef={card.key === cards[cards.length - 1].key ? nameInputRef : undefined}
                 />
               </section>
@@ -1071,6 +1074,7 @@ export default function App() {
                   areas={areas}
                   farePerDay={farePerDay}
                   stayFare={stayFare}
+                  eventKey={selectedEvent.key}
                   nameInputRef={editNameRef}
                 />
               </div>

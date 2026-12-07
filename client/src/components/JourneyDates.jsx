@@ -8,6 +8,7 @@ import {
   formatFare,
   JOURNEY_MODES,
   STAY_FARE,
+  stayPresetDates,
 } from '../utils/passenger.js';
 
 const LABELS = {
@@ -26,6 +27,7 @@ export default function JourneyDates({
   datesError,
   farePerDay = FARE_PER_DAY,
   stayFare = STAY_FARE,
+  eventKey,
 }) {
   const isStay = mode === 'Stay';
   const calculatedFare = calculateFare(dates, farePerDay, mode, stayFare);
@@ -35,7 +37,12 @@ export default function JourneyDates({
     const nextMode = event.target.value;
     let nextDates = [...dates];
     if (nextMode === 'Single') nextDates = dates.slice(0, 1);
-    else if ((nextMode === 'Range' || nextMode === 'Stay') && dates.length > 1) {
+    else if (nextMode === 'Stay') {
+      // advance-sewa has a fixed stay period; prefill it when Stay is picked.
+      const preset = stayPresetDates(eventKey);
+      if (preset.length) nextDates = preset;
+      else if (dates.length > 1) nextDates = expandRange(dates[0], dates[dates.length - 1]);
+    } else if (nextMode === 'Range' && dates.length > 1) {
       nextDates = expandRange(dates[0], dates[dates.length - 1]);
     }
     onChange({ journeyMode: nextMode, journeyDates: nextDates });

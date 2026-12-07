@@ -703,6 +703,7 @@ export default function JourneyDateReport({
                   areas={areas}
                   farePerDay={farePerDay}
                   stayFare={stayFare}
+                  eventKey={eventKey}
                   nameInputRef={editNameRef}
                 />
               </div>

@@ -23,6 +23,7 @@ export default function PassengerForm({
   areas = [],
   farePerDay = FARE_PER_DAY,
   stayFare = STAY_FARE,
+  eventKey,
 }) {
   const isPending = passenger.fareStatus === 'Pending';
   const showPayment = ['Cash', 'Online', 'Partial'].includes(passenger.fareStatus);
@@ -124,6 +125,7 @@ export default function PassengerForm({
           datesError={errors.journeyDates}
           farePerDay={farePerDay}
           stayFare={stayFare}
+          eventKey={eventKey}
         />
       </div>
 
