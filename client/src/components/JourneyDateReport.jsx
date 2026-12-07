@@ -14,7 +14,13 @@ import {
   toPayload,
   validatePassenger,
 } from '../utils/passenger.js';
-const FILTER_MODES = ['Single', 'Range', 'All'];
+const FILTER_MODES = ['Single', 'Range', 'All', 'Stay'];
+const MODE_LABELS = {
+  Single: 'Single date',
+  Range: 'Date range',
+  All: 'All dates',
+  Stay: 'Stay',
+};
 const EMPTY_FILTERS = {
   name: '',
   passengerType: '',
@@ -139,12 +145,14 @@ export default function JourneyDateReport({
   }
 
   async function handleSearch() {
-    if (filterMode !== 'All' && !dates.length) {
+    const isStayFilter = filterMode === 'Stay';
+    const showAll = filterMode === 'All' || isStayFilter;
+
+    if (!showAll && !dates.length) {
       setError('Select at least one journey date.');
       return;
     }
 
-    const showAll = filterMode === 'All';
     const from = dates[0];
     const to = filterMode === 'Single' ? from : dates[dates.length - 1];
     setLoading(true);
@@ -155,7 +163,8 @@ export default function JourneyDateReport({
       const data = showAll
         ? await api.listAllPassengers(eventKey)
         : await api.listPassengersByDate(from, to, eventKey);
-      setRows(data.passengers || []);
+      const passengers = data.passengers || [];
+      setRows(isStayFilter ? passengers.filter((item) => item.journeyMode === 'Stay') : passengers);
       setRange(showAll ? null : { from: data.from, to: data.to });
       setSearched(true);
     } catch (err) {
@@ -214,8 +223,10 @@ export default function JourneyDateReport({
         editing.id,
         toPayload(editing.draft, eventKey)
       );
-      const matchingDates =
-        filterMode === 'All'
+      const stillMatches = filterMode !== 'Stay' || passenger.journeyMode === 'Stay';
+      const matchingDates = !stillMatches
+        ? []
+        : filterMode === 'All' || filterMode === 'Stay'
           ? passenger.journeyDates || []
           : range
             ? (passenger.journeyDates || []).filter((date) => date >= range.from && date <= range.to)
@@ -311,7 +322,9 @@ export default function JourneyDateReport({
       ]);
 
       const suffix = !range
-        ? 'all-dates'
+        ? filterMode === 'Stay'
+          ? 'stay'
+          : 'all-dates'
         : range.from === range.to ? range.from : `${range.from}_to_${range.to}`;
       const fileName = `${eventKey}_journey-report_${suffix}${hasFilters ? '_filtered' : ''}.xlsx`;
 
@@ -336,35 +349,31 @@ export default function JourneyDateReport({
     () =>
       rows.flatMap((passenger) => {
         const matchingDates = passenger.matchingDates || [];
-        const isStay = passenger.journeyMode === 'Stay';
-        const firstMatch = matchingDates[0];
 
-        return matchingDates.map((date) => {
-          if (!isStay) {
-            return { ...passenger, date, fare: fareForDate(passenger, date) };
-          }
+        // A stay pays one flat fare for the whole stay, so show a single entry
+        // for the passenger instead of one row per stay date.
+        if (passenger.journeyMode === 'Stay') {
+          const date = matchingDates[0];
+          if (!date) return [];
+          return [
+            {
+              ...passenger,
+              date,
+              fare: {
+                fareStatus: passenger.fareStatus || '',
+                fareAmount: passenger.fareAmount,
+                paymentDate: passenger.paymentDate || '',
+                transactionId: passenger.transactionId || '',
+              },
+            },
+          ];
+        }
 
-          // A stay pays one flat fare for the whole stay. Show it on the first
-          // matching date only so report totals and Excel exports never double count.
-          const included = date !== firstMatch;
-          return {
-            ...passenger,
-            date,
-            fare: included
-              ? {
-                  fareStatus: 'Included',
-                  fareAmount: null,
-                  paymentDate: '',
-                  transactionId: '',
-                }
-              : {
-                  fareStatus: passenger.fareStatus || '',
-                  fareAmount: passenger.fareAmount,
-                  paymentDate: passenger.paymentDate || '',
-                  transactionId: passenger.transactionId || '',
-                },
-          };
-        });
+        return matchingDates.map((date) => ({
+          ...passenger,
+          date,
+          fare: fareForDate(passenger, date),
+        }));
       }),
     [rows]
   );
@@ -399,14 +408,16 @@ export default function JourneyDateReport({
     ? range.from === range.to
       ? formatDate(range.from)
       : `${formatDate(range.from)} → ${formatDate(range.to)}`
-    : 'all journey dates';
+    : filterMode === 'Stay'
+      ? 'all Stay passengers'
+      : 'all journey dates';
 
   return (
     <section className="card report-card">
       <div className="card-header">
         <div>
           <h2>{eventName} journey report</h2>
-          <p>Pick a date, a range, or choose All dates to list every {eventName} passenger travelling on those dates.</p>
+          <p>Pick a date, a range, choose All dates to list every {eventName} passenger, or Stay to list every Stay passenger as a single entry.</p>
         </div>
         <span className="badge badge-muted">Report</span>
       </div>
@@ -423,16 +434,18 @@ export default function JourneyDateReport({
                 aria-pressed={filterMode === mode}
                 onClick={() => handleModeChange(mode)}
               >
-                {mode === 'Single' ? 'Single date' : mode === 'Range' ? 'Date range' : 'All dates'}
+                {MODE_LABELS[mode] || mode}
               </button>
             ))}
           </div>
         </div>
 
-        {filterMode === 'All' ? (
+        {filterMode === 'All' || filterMode === 'Stay' ? (
           <Field label="Journey dates">
             <div className="flex min-h-10 items-center rounded-lg border border-dashed border-line bg-canvas px-3 text-xs text-muted">
-              All journey dates for {eventName} are included — no date selection needed.
+              {filterMode === 'Stay'
+                ? `All Stay passengers for ${eventName} are included — no date selection needed.`
+                : `All journey dates for ${eventName} are included — no date selection needed.`}
             </div>
           </Field>
         ) : (
@@ -573,7 +586,7 @@ export default function JourneyDateReport({
 
           <div className="report-stats">
             <div className="stat">
-              <span>Matching journey dates</span>
+              <span>{filterMode === 'Stay' ? 'Stay passengers' : 'Matching journey dates'}</span>
               <strong>{visibleRows.length}</strong>
             </div>
             <div className="stat">
@@ -587,7 +600,11 @@ export default function JourneyDateReport({
           </div>
 
           {reportRows.length === 0 ? (
-            <p className="empty-state">No passengers travelling on these dates.</p>
+            <p className="empty-state">
+              {filterMode === 'Stay'
+                ? 'No Stay passengers found for this event.'
+                : 'No passengers travelling on these dates.'}
+            </p>
           ) : visibleRows.length === 0 ? (
             <p className="empty-state">No report rows match the selected filters.</p>
           ) : (
