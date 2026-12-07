@@ -10,6 +10,7 @@ import {
   FARE_STATUSES,
   formatDate,
   fromRecord,
+  isValidDate,
   PASSENGER_TYPES,
   toPayload,
   validatePassenger,
@@ -31,6 +32,24 @@ const EMPTY_FILTERS = {
 };
 const money = (value) =>
   value === null || value === undefined || value === '' ? '—' : `₹${Number(value).toFixed(2)}`;
+
+const formatDayMonth = (value) => {
+  if (!isValidDate(value)) return '—';
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+  });
+};
+
+// A stay spans several dates, so its Journey Date cell shows the stay span
+// instead of only the first date. Other journey types keep the single date.
+function journeyDateLabel(row) {
+  if (row.journeyMode !== 'Stay') return formatDate(row.date);
+  const dates = Array.isArray(row.journeyDates) ? row.journeyDates : [];
+  if (dates.length <= 1) return formatDate(row.date);
+  return `${formatDayMonth(dates[0])} → ${formatDayMonth(dates[dates.length - 1])}`;
+}
 
 function fareForDate(passenger, date) {
   const fare = (Array.isArray(passenger.dateFares) ? passenger.dateFares : []).find(
@@ -305,7 +324,7 @@ export default function JourneyDateReport({
       }));
 
       const data = visibleRows.map((row) => [
-        formatDate(row.date),
+        journeyDateLabel(row),
         row.name,
         row.passengerType || '',
         row.gender,
@@ -628,7 +647,7 @@ export default function JourneyDateReport({
                 <tbody>
                   {visibleRows.map((row) => (
                     <tr key={`${row.id}-${row.date}`}>
-                      <td data-label="Journey Date"><strong>{formatDate(row.date)}</strong></td>
+                      <td data-label="Journey Date"><strong>{journeyDateLabel(row)}</strong></td>
                       <td data-label="Name">{row.name}</td>
                       <td data-label="Type">{row.passengerType || '—'}</td>
                       <td data-label="Contact">{row.contact}</td>
