@@ -263,7 +263,9 @@ export default function Dashboard({ eventKey, eventName }) {
           ? true
           : scope === 'stay'
             ? row.journeyMode === 'Stay'
-            : row.dates.includes(scope);
+            : // Single-date chips are date-based filters, so Stay passengers are
+              // excluded here; use the Stay chip to see them.
+              row.journeyMode !== 'Stay' && row.dates.includes(scope);
       const matchesDate = selectedDate === 'All' || row.dates.includes(selectedDate);
       const matchesArea = selectedArea === 'All' || row.area === selectedArea;
       const matchesType = selectedType === 'All' || row.type === selectedType;
