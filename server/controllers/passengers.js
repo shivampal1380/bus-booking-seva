@@ -307,11 +307,12 @@ export async function listAllPassengers(req, res, next) {
 export async function getRegistrationStats(req, res, next) {
   try {
     const eventKey = req.eventKey || 'advance-sewa';
-    const [byDate, passengerCount] = await Promise.all([
+    const [byDate, passengerCount, byMode] = await Promise.all([
       pool.query(
         `SELECT
            to_char(d.journey_date, 'YYYY-MM-DD') AS date,
            COUNT(DISTINCT d.passenger_id)::int AS total,
+           COUNT(DISTINCT d.passenger_id) FILTER (WHERE p.journey_mode = 'Stay')::int AS stay,
            COUNT(DISTINCT d.passenger_id) FILTER (WHERE p.passenger_type = 'Satsang')::int AS satsang,
            COUNT(DISTINCT d.passenger_id) FILTER (WHERE p.passenger_type = 'Sewadal')::int AS sewadal,
            COUNT(DISTINCT d.passenger_id) FILTER (WHERE p.gender = 'Male')::int AS male,
@@ -324,16 +325,30 @@ export async function getRegistrationStats(req, res, next) {
         [eventKey]
       ),
       pool.query('SELECT COUNT(*)::int AS count FROM passengers WHERE event_key = $1', [eventKey]),
+      pool.query(
+        `SELECT journey_mode AS mode, COUNT(*)::int AS count
+           FROM passengers
+          WHERE event_key = $1
+          GROUP BY journey_mode`,
+        [eventKey]
+      ),
     ]);
 
     const dates = byDate.rows.map((row) => ({
       date: row.date,
       total: Number(row.total) || 0,
+      stay: Number(row.stay) || 0,
       satsang: Number(row.satsang) || 0,
       sewadal: Number(row.sewadal) || 0,
       male: Number(row.male) || 0,
       female: Number(row.female) || 0,
     }));
+
+    const modes = byMode.rows.map((row) => ({
+      mode: row.mode,
+      count: Number(row.count) || 0,
+    }));
+    const stayJourneys = modes.find((row) => row.mode === 'Stay')?.count ?? 0;
 
     const registrations = dates.reduce((sum, row) => sum + row.total, 0);
     const peak = dates.reduce(
@@ -344,8 +359,10 @@ export async function getRegistrationStats(req, res, next) {
     res.json({
       eventKey,
       dates,
+      modes,
       totals: {
         passengers: passengerCount.rows[0]?.count ?? 0,
+        stayJourneys,
         dates: dates.length,
         registrations,
         peakDate: peak?.date ?? null,

@@ -4,6 +4,7 @@ import { formatDate } from '../utils/passenger.js';
 
 const METRICS = [
   { key: 'total', label: 'Total' },
+  { key: 'stay', label: 'Stay' },
   { key: 'satsang', label: 'Satsang' },
   { key: 'sewadal', label: 'Sewadal' },
 ];
@@ -13,6 +14,10 @@ const METRIC_STYLES = {
     bar: 'bg-primary',
     badge: 'bg-primary-soft text-primary-dark',
   },
+  stay: {
+    bar: 'bg-violet-600',
+    badge: 'bg-violet-50 text-violet-700',
+  },
   satsang: {
     bar: 'bg-teal-600',
     badge: 'bg-emerald-50 text-emerald-700',
@@ -21,6 +26,15 @@ const METRIC_STYLES = {
     bar: 'bg-amber-500',
     badge: 'bg-amber-50 text-amber-700',
   },
+};
+
+const MODE_ORDER = ['Single', 'Range', 'Multiple', 'Stay'];
+
+const MODE_STYLES = {
+  Single: { bar: 'bg-primary' },
+  Range: { bar: 'bg-teal-600' },
+  Multiple: { bar: 'bg-amber-500' },
+  Stay: { bar: 'bg-violet-600' },
 };
 
 function dayParts(value) {
@@ -83,6 +97,10 @@ export default function Dashboard({ eventKey, eventName }) {
 
   const dates = data?.dates || [];
   const totals = data?.totals;
+  const modeCounts = useMemo(
+    () => Object.fromEntries((data?.modes || []).map((row) => [row.mode, row.count])),
+    [data]
+  );
   const maxValue = useMemo(
     () => Math.max(1, ...dates.map((row) => row[metric] || 0)),
     [dates, metric]
@@ -132,11 +150,16 @@ export default function Dashboard({ eventKey, eventName }) {
         </div>
       ) : (
         <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <StatCard
               label="Passengers"
               value={totals.passengers}
               hint="Unique passengers in this event"
+            />
+            <StatCard
+              label="Stay journeys"
+              value={totals.stayJourneys ?? 0}
+              hint="Flat-fare passengers, counted on each stay date"
             />
             <StatCard
               label="Journey dates"
@@ -153,6 +176,43 @@ export default function Dashboard({ eventKey, eventName }) {
               value={totals.peakDate ? formatDate(totals.peakDate) : '—'}
               hint={totals.peakDate ? `${totals.peakCount} registrations` : 'No registrations yet'}
             />
+          </div>
+
+          <div className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-ink">Journey type mix</h3>
+                <p className="text-[11px] text-muted">Passengers grouped by how they booked their journey.</p>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700">
+                {totals.stayJourneys ?? 0} Stay
+              </span>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {MODE_ORDER.map((mode) => {
+                const count = modeCounts[mode] || 0;
+                const pct = totals.passengers
+                  ? Math.round((count / totals.passengers) * 100)
+                  : 0;
+                return (
+                  <div key={mode} className="rounded-lg border border-line bg-white px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted">{mode}</span>
+                      <strong className="text-sm font-bold tabular-nums text-ink">{count}</strong>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${MODE_STYLES[mode].bar}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="mt-1 block text-[10px] font-semibold text-muted">
+                      {pct}% of passengers
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div className="mt-5 rounded-xl border border-line bg-canvas/60 p-4">
@@ -224,9 +284,10 @@ export default function Dashboard({ eventKey, eventName }) {
                     {selected.total} registration{selected.total === 1 ? '' : 's'}
                   </span>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
                   <BreakdownChip label="Satsang" value={selected.satsang} />
                   <BreakdownChip label="Sewadal" value={selected.sewadal} />
+                  <BreakdownChip label="Stay" value={selected.stay} />
                   <BreakdownChip label="Male" value={selected.male} />
                   <BreakdownChip label="Female" value={selected.female} />
                 </div>
@@ -244,6 +305,7 @@ export default function Dashboard({ eventKey, eventName }) {
                 <tr className="bg-canvas text-left text-[10px] font-bold uppercase tracking-wider text-muted">
                   <th className="px-3 py-2.5">Journey date</th>
                   <th className="px-3 py-2.5 text-right">Total</th>
+                  <th className="px-3 py-2.5 text-right">Stay</th>
                   <th className="px-3 py-2.5 text-right">Satsang</th>
                   <th className="px-3 py-2.5 text-right">Sewadal</th>
                   <th className="hidden px-3 py-2.5 text-right sm:table-cell">Male</th>
@@ -268,6 +330,7 @@ export default function Dashboard({ eventKey, eventName }) {
                         </button>
                       </td>
                       <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{row.total}</td>
+                      <td className="px-3 py-2 text-right tabular-nums font-semibold text-violet-700">{row.stay}</td>
                       <td className="px-3 py-2 text-right tabular-nums text-muted">{row.satsang}</td>
                       <td className="px-3 py-2 text-right tabular-nums text-muted">{row.sewadal}</td>
                       <td className="hidden px-3 py-2 text-right tabular-nums text-muted sm:table-cell">{row.male}</td>
