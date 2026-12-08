@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -32,7 +32,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { formatDate, isValidDate } from '../utils/passenger.js';
+import { formatDate, isValidDate, STAY_DATE_PRESETS } from '../utils/passenger.js';
 
 const COLORS = {
   Satsang: '#3978F6',
@@ -49,7 +49,7 @@ const COLORS = {
 const FARE_STATUSES = ['Cash', 'Online', 'Pending', 'Partial'];
 
 function formatShortDate(value) {
-  if (!isValidDate(value)) return 'â€”';
+  if (!isValidDate(value)) return '—';
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
     day: '2-digit',
@@ -61,15 +61,21 @@ function formatDayMonth(value) {
   return formatShortDate(value);
 }
 
+// Chip labels use the day-month-year form, e.g. 31-Dec-2026.
+function formatChipDate(value) {
+  if (!isValidDate(value)) return '—';
+  return formatDate(value).replace(/\s+/g, '-');
+}
+
 function formatMoney(amount) {
-  return `â‚¹${Number(amount || 0).toLocaleString('en-IN')}`;
+  return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 }
 
 function compactJourneyLabel(mode, dates = []) {
-  if (!dates.length) return 'â€”';
+  if (!dates.length) return '—';
   if (dates.length === 1) return formatDayMonth(dates[0]);
   if (mode === 'Range' || mode === 'Stay') {
-    return `${formatDayMonth(dates[0])} â€“ ${formatDayMonth(dates[dates.length - 1])}`;
+    return `${formatDayMonth(dates[0])} – ${formatDayMonth(dates[dates.length - 1])}`;
   }
   return dates.map(formatDayMonth).join(', ');
 }
@@ -143,7 +149,7 @@ function buildExplorerRows(passengers) {
 function journeyDateLabel(row) {
   const dates = row.dates || [];
   if (row.journeyMode !== 'Stay' || dates.length <= 1) return formatDate(row.date);
-  return `${formatDayMonth(dates[0])} â†’ ${formatDayMonth(dates[dates.length - 1])}`;
+  return `${formatDayMonth(dates[0])} → ${formatDayMonth(dates[dates.length - 1])}`;
 }
 
 function SectionTitle({ title, subtitle, action }) {
@@ -183,7 +189,7 @@ function PaymentBadge({ status }) {
 
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status] || 'bg-slate-100 text-slate-600'}`}>
-      {status || 'â€”'}
+      {status || '—'}
     </span>
   );
 }
@@ -198,7 +204,7 @@ export default function Dashboard({ eventKey, eventName }) {
   const [selectedArea, setSelectedArea] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [period, setPeriod] = useState('All');
+  const [scope, setScope] = useState('All');
   const [search, setSearch] = useState('');
   const [chartMode, setChartMode] = useState('bar');
   const [selectedRow, setSelectedRow] = useState(null);
@@ -236,24 +242,28 @@ export default function Dashboard({ eventKey, eventName }) {
     [rows]
   );
 
-  const monthOptions = useMemo(() => {
-    const months = [...new Set(allDates.map((date) => date.slice(0, 7)))].sort();
-    return [
-      { value: 'All', label: 'All dates' },
-      ...months.map((month) => ({
-        value: month,
-        label: new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', {
-          month: 'long',
-          year: 'numeric',
-        }),
-      })),
-    ];
-  }, [allDates]);
+  // Dates covered by Stay passengers, used for the "Stay (31 Dec – 03 Jan)" chip.
+  const stayDates = useMemo(
+    () => [...new Set(rows.filter((row) => row.journeyMode === 'Stay').flatMap((row) => row.dates))].sort(),
+    [rows]
+  );
+
+  const stayWindow = useMemo(() => {
+    if (!stayDates.length) return null;
+    const preset = STAY_DATE_PRESETS[eventKey];
+    if (preset) return { start: preset.start, end: preset.end, dates: stayDates };
+    return { start: stayDates[0], end: stayDates[stayDates.length - 1], dates: stayDates };
+  }, [eventKey, stayDates]);
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
-      const matchesPeriod = period === 'All' || row.dates.some((date) => date.startsWith(period));
+      const matchesScope =
+        scope === 'All'
+          ? true
+          : scope === 'stay'
+            ? row.journeyMode === 'Stay'
+            : row.dates.includes(scope);
       const matchesDate = selectedDate === 'All' || row.dates.includes(selectedDate);
       const matchesArea = selectedArea === 'All' || row.area === selectedArea;
       const matchesType = selectedType === 'All' || row.type === selectedType;
@@ -263,14 +273,15 @@ export default function Dashboard({ eventKey, eventName }) {
         row.name.toLowerCase().includes(query) ||
         String(row.contact).includes(query) ||
         String(row.transactionId || '').toLowerCase().includes(query);
-      return matchesPeriod && matchesDate && matchesArea && matchesType && matchesStatus && matchesSearch;
+      return matchesScope && matchesDate && matchesArea && matchesType && matchesStatus && matchesSearch;
     });
-  }, [rows, period, selectedDate, selectedArea, selectedType, selectedStatus, search]);
+  }, [rows, scope, selectedDate, selectedArea, selectedType, selectedStatus, search]);
 
-  const scopeDates = useMemo(
-    () => allDates.filter((date) => period === 'All' || date.startsWith(period)),
-    [allDates, period]
-  );
+  const scopeDates = useMemo(() => {
+    if (scope === 'All') return allDates;
+    if (scope === 'stay') return stayWindow?.dates?.length ? stayWindow.dates : stayDates;
+    return allDates.filter((date) => date === scope);
+  }, [allDates, scope, stayDates, stayWindow]);
 
   // Counts Stay passengers on every date of their stay.
   const chartRows = useMemo(
@@ -278,10 +289,10 @@ export default function Dashboard({ eventKey, eventName }) {
       filteredRows.flatMap((row) => {
         let dates = row.dates;
         if (selectedDate !== 'All') dates = dates.filter((date) => date === selectedDate);
-        if (period !== 'All') dates = dates.filter((date) => date.startsWith(period));
+        if (scope !== 'All' && scope !== 'stay') dates = dates.filter((date) => date === scope);
         return dates.map((date) => ({ ...row, date }));
       }),
-    [filteredRows, selectedDate, period]
+    [filteredRows, selectedDate, scope]
   );
 
   const dailyData = useMemo(
@@ -349,22 +360,24 @@ export default function Dashboard({ eventKey, eventName }) {
     selectedArea !== 'All' ||
     selectedType !== 'All' ||
     selectedStatus !== 'All' ||
-    period !== 'All' ||
+    scope !== 'All' ||
     search !== '';
 
-  const periodSummary =
-    period === 'All'
+  const scopeSummary =
+    scope === 'All'
       ? allDates.length
-        ? `${formatDate(allDates[0])} â€“ ${formatDate(allDates[allDates.length - 1])}`
+        ? `${formatDate(allDates[0])} – ${formatDate(allDates[allDates.length - 1])}`
         : 'All journey dates'
-      : monthOptions.find((option) => option.value === period)?.label || period;
+      : scope === 'stay' && stayWindow
+        ? `Stay (${formatDayMonth(stayWindow.start)} – ${formatDayMonth(stayWindow.end)})`
+        : formatDate(scope);
 
   function resetFilters() {
     setSelectedDate('All');
     setSelectedArea('All');
     setSelectedType('All');
     setSelectedStatus('All');
-    setPeriod('All');
+    setScope('All');
     setSearch('');
   }
 
@@ -408,8 +421,8 @@ export default function Dashboard({ eventKey, eventName }) {
       `${row.journeyMode} (${row.journeyLabel})`,
       row.status,
       row.amount,
-      row.paymentDate || 'â€”',
-      row.transactionId || 'â€”',
+      row.paymentDate || '—',
+      row.transactionId || '—',
     ]);
 
     const csv = [headers, ...data]
@@ -428,7 +441,7 @@ export default function Dashboard({ eventKey, eventName }) {
   if (loading && !passengers.length) {
     return (
       <article className="rounded-2xl border border-line bg-white px-5 py-16 text-center">
-        <p className="text-sm font-semibold text-ink">Loading dashboardâ€¦</p>
+        <p className="text-sm font-semibold text-ink">Loading dashboard…</p>
         <p className="mt-1 text-xs text-muted">Fetching passenger and fare records.</p>
       </article>
     );
@@ -457,28 +470,61 @@ export default function Dashboard({ eventKey, eventName }) {
               <CalendarDays className="text-primary" size={20} />
               <div>
                 <h3 className="text-sm font-semibold text-ink">{eventName} reporting period</h3>
-                <p className="text-xs text-muted">{periodSummary}</p>
+                <p className="text-xs text-muted">{scopeSummary}</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {monthOptions.map((option) => (
+              <button
+                type="button"
+                onClick={() => {
+                  setScope('All');
+                  setSelectedDate('All');
+                }}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                  scope === 'All'
+                    ? 'bg-primary text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                All dates
+              </button>
+
+              {stayWindow && (
                 <button
-                  key={option.value}
                   type="button"
                   onClick={() => {
-                    setPeriod(option.value);
+                    setScope('stay');
                     setSelectedDate('All');
                   }}
                   className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
-                    period === option.value
+                    scope === 'stay'
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-violet-50 text-violet-700 hover:bg-violet-100'
+                  }`}
+                >
+                  Stay ({formatDayMonth(stayWindow.start)} – {formatDayMonth(stayWindow.end)})
+                </button>
+              )}
+
+              {allDates.map((date) => (
+                <button
+                  key={date}
+                  type="button"
+                  onClick={() => {
+                    setScope(date);
+                    setSelectedDate('All');
+                  }}
+                  className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                    scope === date
                       ? 'bg-primary text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  {option.label}
+                  {formatChipDate(date)}
                 </button>
               ))}
+
               <button
                 type="button"
                 onClick={() => setReloadKey((value) => value + 1)}
@@ -551,7 +597,10 @@ export default function Dashboard({ eventKey, eventName }) {
               action={
                 <button
                   type="button"
-                  onClick={() => setSelectedDate('All')}
+                  onClick={() => {
+                    setSelectedDate('All');
+                    setScope('All');
+                  }}
                   className="text-xs font-semibold text-primary"
                 >
                   View all dates
@@ -840,7 +889,7 @@ export default function Dashboard({ eventKey, eventName }) {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tickFormatter={(value) => `â‚¹${value}`} />
+                  <YAxis tickFormatter={(value) => `₹${value}`} />
                   <Tooltip formatter={(value) => formatMoney(value)} />
                   <Area
                     type="monotone"
@@ -1027,7 +1076,7 @@ export default function Dashboard({ eventKey, eventName }) {
                         <PaymentBadge status={row.status} />
                       </td>
                       <td className="whitespace-nowrap p-4 font-semibold">
-                        {row.amount ? formatMoney(row.amount) : 'â€”'}
+                        {row.amount ? formatMoney(row.amount) : '—'}
                       </td>
                       <td className="p-4">
                         <button
@@ -1098,7 +1147,7 @@ export default function Dashboard({ eventKey, eventName }) {
             <div className="mb-5 rounded-xl bg-primary-soft p-4">
               <h3 className="text-lg font-bold text-primary-dark">{selectedRow.name}</h3>
               <p className="mt-1 text-xs text-primary">
-                {selectedRow.type} Â· {selectedRow.area}
+                {selectedRow.type} · {selectedRow.area}
               </p>
             </div>
 
@@ -1109,9 +1158,9 @@ export default function Dashboard({ eventKey, eventName }) {
                 ['Journey Type', selectedRow.journeyMode],
                 ['Full Journey', selectedRow.journeyLabel],
                 ['Payment Status', selectedRow.status],
-                ['Amount', selectedRow.amount ? formatMoney(selectedRow.amount) : 'â€”'],
-                ['Payment Date', selectedRow.paymentDate ? formatDate(selectedRow.paymentDate) : 'â€”'],
-                ['Transaction ID', selectedRow.transactionId || 'â€”'],
+                ['Amount', selectedRow.amount ? formatMoney(selectedRow.amount) : '—'],
+                ['Payment Date', selectedRow.paymentDate ? formatDate(selectedRow.paymentDate) : '—'],
+                ['Transaction ID', selectedRow.transactionId || '—'],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-slate-50 p-3">
                   <p className="mb-2 text-xs text-muted">{label}</p>
