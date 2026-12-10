@@ -329,7 +329,12 @@ export default function Dashboard({ eventKey, eventName }) {
   const paymentData = FARE_STATUSES.map((status) => ({
     name: status,
     value: filteredRows.filter((row) => row.status === status).length,
+    fill: COLORS[status],
   }));
+
+  // Keep cells and slices in sync: Recharts assigns colours by position, so a
+  // zero-value status left in the cell list would shift every following colour.
+  const activePaymentData = paymentData.filter((item) => item.value > 0);
 
   const bookingPattern = useMemo(() => {
     const modes = new Map();
@@ -819,19 +824,20 @@ export default function Dashboard({ eventKey, eventName }) {
                 <ResponsiveContainer width="100%" height={240}>
                   <PieChart>
                     <Pie
-                      data={paymentData.filter((item) => item.value > 0)}
+                      data={activePaymentData}
                       dataKey="value"
                       nameKey="name"
                       innerRadius={55}
                       outerRadius={90}
                       paddingAngle={4}
+                      isAnimationActive={false}
                       cursor="pointer"
                       onClick={(entry) => {
                         const name = entry?.name ?? entry?.payload?.name;
                         if (name) toggleStatus(name);
                       }}
                     >
-                      {paymentData.map((item) => (
+                      {activePaymentData.map((item) => (
                         <Cell key={item.name} fill={COLORS[item.name]} />
                       ))}
                     </Pie>
