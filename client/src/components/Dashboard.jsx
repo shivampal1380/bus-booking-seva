@@ -255,7 +255,9 @@ export default function Dashboard({ eventKey, eventName }) {
     return { start: stayDates[0], end: stayDates[stayDates.length - 1], dates: stayDates };
   }, [eventKey, stayDates]);
 
-  const filteredRows = useMemo(() => {
+  // Everything except the selected heatmap/timeline date. The date charts and
+  // heatmap use this so selecting one day does not zero out every other day.
+  const baseRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
       const matchesScope =
@@ -266,7 +268,6 @@ export default function Dashboard({ eventKey, eventName }) {
             : // Single-date chips are date-based filters, so Stay passengers are
               // excluded here; use the Stay chip to see them.
               row.journeyMode !== 'Stay' && row.dates.includes(scope);
-      const matchesDate = selectedDate === 'All' || row.dates.includes(selectedDate);
       const matchesArea = selectedArea === 'All' || row.area === selectedArea;
       const matchesType = selectedType === 'All' || row.type === selectedType;
       const matchesStatus = selectedStatus === 'All' || row.status === selectedStatus;
@@ -275,9 +276,14 @@ export default function Dashboard({ eventKey, eventName }) {
         row.name.toLowerCase().includes(query) ||
         String(row.contact).includes(query) ||
         String(row.transactionId || '').toLowerCase().includes(query);
-      return matchesScope && matchesDate && matchesArea && matchesType && matchesStatus && matchesSearch;
+      return matchesScope && matchesArea && matchesType && matchesStatus && matchesSearch;
     });
-  }, [rows, scope, selectedDate, selectedArea, selectedType, selectedStatus, search]);
+  }, [rows, scope, selectedArea, selectedType, selectedStatus, search]);
+
+  const filteredRows = useMemo(
+    () => baseRows.filter((row) => selectedDate === 'All' || row.dates.includes(selectedDate)),
+    [baseRows, selectedDate]
+  );
 
   const scopeDates = useMemo(() => {
     if (scope === 'All') return allDates;
@@ -288,20 +294,19 @@ export default function Dashboard({ eventKey, eventName }) {
   // Counts Stay passengers on every date of their stay.
   const chartRows = useMemo(
     () =>
-      filteredRows.flatMap((row) => {
+      baseRows.flatMap((row) => {
         let dates = row.dates;
-        if (selectedDate !== 'All') dates = dates.filter((date) => date === selectedDate);
         if (scope !== 'All' && scope !== 'stay') dates = dates.filter((date) => date === scope);
         return dates.map((date) => ({ ...row, date }));
       }),
-    [filteredRows, selectedDate, scope]
+    [baseRows, scope]
   );
 
   const dailyData = useMemo(
     () =>
       scopeDates.map((date) => {
         const dayRows = chartRows.filter((row) => row.date === date);
-        const fareRows = filteredRows.filter((row) => row.date === date);
+        const fareRows = baseRows.filter((row) => row.date === date);
         return {
           date: formatShortDate(date),
           fullDate: date,
@@ -313,7 +318,7 @@ export default function Dashboard({ eventKey, eventName }) {
           Pending: dayRows.filter((row) => row.status === 'Pending').length,
         };
       }),
-    [scopeDates, chartRows, filteredRows]
+    [scopeDates, chartRows, baseRows]
   );
 
   const typeData = [
