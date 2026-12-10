@@ -352,8 +352,11 @@ export default function Dashboard({ eventKey, eventName }) {
   const totalFare = filteredRows.reduce((sum, row) => sum + row.amount, 0);
   const pendingCount = filteredRows.filter((row) => row.status === 'Pending').length;
 
+  // The movement chart plots Satsang + Sewadal only, so the peak note follows
+  // the same volume instead of the Stay-inclusive passenger total.
+  const chartVolume = (row) => (row.Satsang || 0) + (row.Sewadal || 0);
   const peak = dailyData.reduce(
-    (best, row) => (!best || row.Passengers > best.Passengers ? row : best),
+    (best, row) => (!best || chartVolume(row) > chartVolume(best) ? row : best),
     null
   );
 
@@ -652,7 +655,7 @@ export default function Dashboard({ eventKey, eventName }) {
             <div className="rounded-2xl border border-line bg-white p-5 min-w-0 xl:col-span-2">
               <SectionTitle
                 title="Daily Passenger Movement"
-                subtitle="Passenger distribution across journey dates"
+                subtitle="Satsang and Sewadal passenger distribution across journey dates"
                 action={
                   <select
                     value={chartMode}
@@ -675,8 +678,7 @@ export default function Dashboard({ eventKey, eventName }) {
                     <Tooltip />
                     <Legend />
                     <Bar dataKey="Satsang" stackId="a" fill={COLORS.Satsang} cursor="pointer" onClick={handleChartDate} />
-                    <Bar dataKey="Sewadal" stackId="a" fill={COLORS.Sewadal} cursor="pointer" onClick={handleChartDate} />
-                    <Bar dataKey="Stay" stackId="a" fill={COLORS.Stay} radius={[5, 5, 0, 0]} cursor="pointer" onClick={handleChartDate} />
+                    <Bar dataKey="Sewadal" stackId="a" fill={COLORS.Sewadal} radius={[5, 5, 0, 0]} cursor="pointer" onClick={handleChartDate} />
                   </BarChart>
                 ) : chartMode === 'line' ? (
                   <LineChart data={dailyData}>
@@ -687,7 +689,6 @@ export default function Dashboard({ eventKey, eventName }) {
                     <Legend />
                     <Line type="monotone" dataKey="Satsang" stroke={COLORS.Satsang} strokeWidth={3} />
                     <Line type="monotone" dataKey="Sewadal" stroke={COLORS.Sewadal} strokeWidth={3} />
-                    <Line type="monotone" dataKey="Stay" stroke={COLORS.Stay} strokeWidth={3} />
                   </LineChart>
                 ) : (
                   <AreaChart data={dailyData}>
@@ -698,15 +699,14 @@ export default function Dashboard({ eventKey, eventName }) {
                     <Legend />
                     <Area type="monotone" dataKey="Satsang" stackId="1" stroke={COLORS.Satsang} fill={COLORS.Satsang} fillOpacity={0.3} />
                     <Area type="monotone" dataKey="Sewadal" stackId="1" stroke={COLORS.Sewadal} fill={COLORS.Sewadal} fillOpacity={0.3} />
-                    <Area type="monotone" dataKey="Stay" stackId="1" stroke={COLORS.Stay} fill={COLORS.Stay} fillOpacity={0.3} />
                   </AreaChart>
                 )}
               </ResponsiveContainer>
 
               <div className="mt-3 rounded-xl bg-blue-50 p-3 text-xs text-blue-800">
                 <TrendingUp className="mr-2 inline" size={15} />
-                {peak && peak.Passengers > 0
-                  ? `Highest passenger volume: ${formatDate(peak.fullDate)} with ${peak.Passengers} journey records.`
+                {peak && chartVolume(peak) > 0
+                  ? `Highest passenger volume: ${formatDate(peak.fullDate)} with ${chartVolume(peak)} journey records.`
                   : 'No passenger volume matches the current filters.'}
               </div>
             </div>
