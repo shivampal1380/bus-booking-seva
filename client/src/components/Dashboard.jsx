@@ -647,7 +647,11 @@ export default function Dashboard({ eventKey, eventName }) {
                         <div className="bg-violet-500" style={{ width: share(day.Stay) }} />
                       </div>
                       <p className="mt-2 text-[10px] text-muted">
-                        {day.Stay ? `${day.Stay} Stay` : 'Passengers'}
+                        {scope === 'All'
+                          ? `${day.Passengers} total${day.Stay > 0 ? ` · ${day.Stay} Stay` : ''}`
+                          : day.Stay
+                            ? `${day.Stay} Stay`
+                            : 'Passengers'}
                       </p>
                     </button>
                   );
