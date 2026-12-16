@@ -354,8 +354,12 @@ export default function App() {
     if (cards.length > 1) nameInputRef.current?.focus();
   }, [cards.length]);
 
+  const prevEditCardOpenRef = useRef(false);
   useEffect(() => {
-    if (editCard) editNameRef.current?.focus();
+    if (editCard && !prevEditCardOpenRef.current) {
+      editNameRef.current?.focus();
+    }
+    prevEditCardOpenRef.current = Boolean(editCard);
   }, [editCard]);
 
   useEffect(() => {
