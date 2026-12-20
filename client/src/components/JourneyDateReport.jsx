@@ -42,10 +42,10 @@ const formatDayMonth = (value) => {
   });
 };
 
-// A stay spans several dates, so its Journey Date cell shows the stay span
-// instead of only the first date. Other journey types keep the single date.
+// Stay and Range span several dates, so show the start → end span as a single
+// Journey Date entry instead of repeating one row per date.
 function journeyDateLabel(row) {
-  if (row.journeyMode !== 'Stay') return formatDate(row.date);
+  if (row.journeyMode !== 'Stay' && row.journeyMode !== 'Range') return formatDate(row.date);
   const dates = Array.isArray(row.journeyDates) ? row.journeyDates : [];
   if (dates.length <= 1) return formatDate(row.date);
   return `${formatDayMonth(dates[0])} → ${formatDayMonth(dates[dates.length - 1])}`;
@@ -397,6 +397,38 @@ export default function JourneyDateReport({
               fareAmount: passenger.fareAmount,
               paymentDate: passenger.paymentDate || '',
               transactionId: passenger.transactionId || '',
+            },
+          },
+        ];
+      }
+
+      // A range is a continuous journey; show one entry with start → end dates
+      // instead of repeating the passenger for every date in the range.
+      if (passenger.journeyMode === 'Range') {
+        const date = matchingDates[0];
+        if (!date) return [];
+        const fares = matchingDates.map((d) => fareForDate(passenger, d));
+        const statuses = [...new Set(fares.map((f) => f.fareStatus || ''))];
+        const fareStatus = statuses.length === 1
+          ? statuses[0]
+          : statuses.includes('Pending')
+            ? 'Pending'
+            : 'Partial';
+        const fareAmount = fares.reduce(
+          (sum, f) => (f.fareStatus === 'Pending' ? sum : sum + (Number(f.fareAmount) || 0)),
+          0
+        );
+        const paymentDates = [...new Set(fares.map((f) => f.paymentDate).filter(Boolean))];
+        const transactionIds = [...new Set(fares.map((f) => f.transactionId).filter(Boolean))];
+        return [
+          {
+            ...passenger,
+            date,
+            fare: {
+              fareStatus,
+              fareAmount: fareStatus === 'Pending' && fareAmount === 0 ? null : fareAmount,
+              paymentDate: paymentDates.length === 1 ? paymentDates[0] : '',
+              transactionId: transactionIds.length === 1 ? transactionIds[0] : '',
             },
           },
         ];
