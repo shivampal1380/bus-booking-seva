@@ -256,6 +256,11 @@ export function validatePassenger(input) {
   value.journeyDates = dates;
 
   if (dates.length > 1 && journeyMode !== 'Stay') {
+    // Range journeys collect fare only for start and end dates.
+    const fareDates =
+      journeyMode === 'Range'
+        ? [...new Set([dates[0], dates[dates.length - 1]].filter(Boolean))]
+        : dates;
     const rawFares = Array.isArray(source.dateFares) ? source.dateFares : [];
     const byDate = new Map();
     let structuralError = '';
@@ -266,16 +271,16 @@ export function validatePassenger(input) {
       else byDate.set(date, fare);
     });
 
-    const missing = dates.filter((date) => !byDate.has(date));
-    const unknown = [...byDate.keys()].filter((date) => !dates.includes(date));
-    if (rawFares.length !== dates.length || missing.length || unknown.length) {
+    const missing = fareDates.filter((date) => !byDate.has(date));
+    const unknown = [...byDate.keys()].filter((date) => !fareDates.includes(date));
+    if (missing.length || unknown.length) {
       structuralError = 'Enter fare details for every journey date.';
     }
 
     const fareErrors = {};
     if (structuralError) fareErrors._ = structuralError;
 
-    value.dateFares = dates.map((date) => {
+    value.dateFares = fareDates.map((date) => {
       const fare = validateFareDetails(byDate.get(date) || {});
       if (Object.keys(fare.errors).length) fareErrors[date] = fare.errors;
       return { date, ...fare.value };

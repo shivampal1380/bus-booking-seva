@@ -36,7 +36,11 @@ export default function PassengerForm({
     passenger.journeyMode,
     stayFare
   );
-  const usesDateRows = usesDateFares(passenger.journeyMode, passenger.journeyDates || []);
+  const fareDates =
+    passenger.journeyMode === 'Range' && (passenger.journeyDates || []).length > 1
+      ? [passenger.journeyDates[0], passenger.journeyDates[passenger.journeyDates.length - 1]]
+      : passenger.journeyDates || [];
+  const usesDateRows = usesDateFares(passenger.journeyMode, fareDates);
 
   const change = (field) => (event) => onChange(field, event.target.value);
   const changeDigits = (field, maxLength) => (event) =>
@@ -138,7 +142,7 @@ export default function PassengerForm({
 
         {usesDateRows ? (
           <DateFares
-            dates={passenger.journeyDates || []}
+            dates={fareDates}
             fares={passenger.dateFares || []}
             errors={errors.dateFares}
             onChange={(fares) => onPatch({ dateFares: fares })}

@@ -214,8 +214,13 @@ export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-s
       ? null
       : Number(passenger.fareAmount);
 
+  const fareDates =
+    usesRows && passenger.journeyMode === 'Range'
+      ? [...new Set([journeyDates[0], journeyDates[journeyDates.length - 1]].filter(Boolean))]
+      : journeyDates;
+
   const dateFares = usesRows
-    ? syncDateFares(journeyDates, passenger.dateFares || []).map((fare) => ({
+    ? syncDateFares(fareDates, passenger.dateFares || []).map((fare) => ({
         date: fare.date,
         fareStatus: fare.fareStatus || '',
         fareAmount:
@@ -312,6 +317,11 @@ export function validatePassenger(passenger) {
   }
 
   if (usesDateFares(passenger.journeyMode, dates)) {
+    // Range journeys collect fare only for start and end dates.
+    const fareDates =
+      passenger.journeyMode === 'Range'
+        ? [...new Set([dates[0], dates[dates.length - 1]].filter(Boolean))]
+        : dates;
     const rawFares = Array.isArray(passenger.dateFares) ? passenger.dateFares : [];
     const byDate = new Map();
     let structuralError = '';
@@ -322,16 +332,16 @@ export function validatePassenger(passenger) {
       else byDate.set(fare.date, fare);
     });
 
-    const missing = dates.filter((date) => !byDate.has(date));
-    const unknown = [...byDate.keys()].filter((date) => !dates.includes(date));
-    if (rawFares.length !== dates.length || missing.length || unknown.length) {
+    const missing = fareDates.filter((date) => !byDate.has(date));
+    const unknown = [...byDate.keys()].filter((date) => !fareDates.includes(date));
+    if (missing.length || unknown.length) {
       structuralError = 'Enter fare details for every journey date.';
     }
 
     const fareErrors = {};
     if (structuralError) fareErrors._ = structuralError;
 
-    dates.forEach((date) => {
+    fareDates.forEach((date) => {
       const rowErrors = validateFareDetails(byDate.get(date) || {});
       if (Object.keys(rowErrors).length) fareErrors[date] = rowErrors;
     });
