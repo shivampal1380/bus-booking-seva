@@ -2,12 +2,37 @@
 // In production set VITE_API_URL to the API origin, e.g. https://bus-api.onrender.com
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
+const TOKEN_KEY = 'bus-booking:auth-token';
+
+export function getAuthToken() {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Ignore storage failures (private mode / blocked storage).
+  }
+}
+
 async function request(path, options = {}) {
   // Only declare a JSON body when there is one. A Content-Type on a GET turns
   // a CORS "simple" request into a preflighted one, doubling every round trip.
   const headers = { ...(options.headers || {}) };
   if (options.body !== undefined && options.body !== null && !('Content-Type' in headers)) {
     headers['Content-Type'] = 'application/json';
+  }
+  const token = getAuthToken();
+  if (token && !('Authorization' in headers)) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   let response;
@@ -32,6 +57,7 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     if (response.status === 401 && typeof window !== 'undefined') {
+      setAuthToken(null);
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
     const error = new Error(data?.error?.message || `Request failed (${response.status}).`);
@@ -45,12 +71,21 @@ async function request(path, options = {}) {
 
 export const api = {
   me: () => request('/auth/me'),
-  login: (username, password) =>
-    request('/auth/login', {
+  login: async (username, password) => {
+    const data = await request('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
-    }),
-  logout: () => request('/auth/logout', { method: 'POST' }),
+    });
+    if (data?.token) setAuthToken(data.token);
+    return data;
+  },
+  logout: async () => {
+    try {
+      return await request('/auth/logout', { method: 'POST' });
+    } finally {
+      setAuthToken(null);
+    }
+  },
   listPassengers: (eventKey, cursor, limit = 20) =>
     request(
       `/passengers?eventKey=${encodeURIComponent(eventKey)}&limit=${limit}` +

@@ -11,8 +11,11 @@ router.post('/login', async (req, res, next) => {
     if (!user) {
       return res.status(401).json({ error: { message: 'Invalid username or password.' } });
     }
-    res.setHeader('Set-Cookie', cookieHeader(createToken(user)));
-    res.json({ user });
+    const token = createToken(user);
+    res.setHeader('Set-Cookie', cookieHeader(token));
+    // Also return the token for clients that cannot use cross-site cookies
+    // (e.g. iOS Safari/Chrome WebKit blocking third-party cookies).
+    res.json({ user, token });
   } catch (err) {
     next(err);
   }

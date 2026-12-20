@@ -89,3 +89,14 @@ export function cookieToken(req) {
   const match = header.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${COOKIE_NAME}=`));
   return match ? decodeURIComponent(match.slice(COOKIE_NAME.length + 1)) : null;
 }
+
+export function bearerToken(req) {
+  const header = String(req.headers.authorization || '');
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  return token || null;
+}
+
+export function requestToken(req) {
+  return bearerToken(req) || cookieToken(req);
+}

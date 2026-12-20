@@ -1,7 +1,7 @@
-import { cookieToken, readToken } from '../auth.js';
+import { readToken, requestToken } from '../auth.js';
 
 export function attachUser(req, _res, next) {
-  req.user = readToken(cookieToken(req));
+  req.user = readToken(requestToken(req));
   next();
 }
 
