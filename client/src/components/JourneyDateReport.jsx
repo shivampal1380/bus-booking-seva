@@ -92,8 +92,30 @@ export default function JourneyDateReport({
   const [deletingId, setDeletingId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionNotice, setActionNotice] = useState('');
+  const [reportTab, setReportTab] = useState('report');
+  const [remarks, setRemarks] = useState('');
   const editNameRef = useRef(null);
   const isEditing = Boolean(editing);
+
+  const remarksStorageKey = `bus-booking:report-remarks:${eventKey}`;
+
+  useEffect(() => {
+    try {
+      setRemarks(window.localStorage.getItem(remarksStorageKey) || '');
+    } catch {
+      setRemarks('');
+    }
+  }, [remarksStorageKey]);
+
+  function handleRemarksChange(event) {
+    const value = event.target.value;
+    setRemarks(value);
+    try {
+      window.localStorage.setItem(remarksStorageKey, value);
+    } catch {
+      // Ignore storage failures.
+    }
+  }
 
   useEffect(() => {
     if (!isEditing) return undefined;
@@ -474,6 +496,43 @@ export default function JourneyDateReport({
         <span className="badge badge-muted">Report</span>
       </div>
 
+      <div className="report-subtabs" role="tablist" aria-label="Report section">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={reportTab === 'report'}
+          className={`report-subtab${reportTab === 'report' ? ' active' : ''}`}
+          onClick={() => setReportTab('report')}
+        >
+          Report
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={reportTab === 'remarks'}
+          className={`report-subtab${reportTab === 'remarks' ? ' active' : ''}`}
+          onClick={() => setReportTab('remarks')}
+        >
+          Remarks
+        </button>
+      </div>
+
+      {reportTab === 'remarks' ? (
+        <div className="report-remarks">
+          <Field label="Remarks / notes" htmlFor="report-remarks">
+            <textarea
+              id="report-remarks"
+              className="report-remarks-input"
+              rows={10}
+              placeholder="Write notes for this report..."
+              value={remarks}
+              onChange={handleRemarksChange}
+            />
+          </Field>
+          <p className="field-hint">Notes are saved on this device for {eventName}.</p>
+        </div>
+      ) : (
+      <>
       <div className="report-toolbar">
         <div className="field">
           <span className="field-label">Filter type</span>
@@ -747,6 +806,8 @@ export default function JourneyDateReport({
             </div>
           )}
         </>
+      )}
+      </>
       )}
 
       {editing && (

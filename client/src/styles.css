@@ -1300,6 +1300,42 @@ input:disabled {
 
 /* ---------- Reports & configuration ---------- */
 
+.report-subtabs {
+  display: inline-flex;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.report-subtab {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.report-subtab.active {
+  border-color: rgba(37, 99, 235, 0.25);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.report-remarks {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.report-remarks-input {
+  min-height: 220px;
+  resize: vertical;
+}
+
 .report-toolbar {
   display: grid;
   grid-template-columns: max-content minmax(220px, 1fr) auto;
