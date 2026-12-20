@@ -94,6 +94,8 @@ export default function JourneyDateReport({
   const [actionNotice, setActionNotice] = useState('');
   const [reportTab, setReportTab] = useState('report');
   const [remarks, setRemarks] = useState('');
+  const [remarkDrafts, setRemarkDrafts] = useState({});
+  const [savingRemarkId, setSavingRemarkId] = useState('');
   const editNameRef = useRef(null);
   const isEditing = Boolean(editing);
 
@@ -334,6 +336,48 @@ export default function JourneyDateReport({
     }
   }
 
+  function remarkValue(row) {
+    return Object.prototype.hasOwnProperty.call(remarkDrafts, row.id) ? remarkDrafts[row.id] : (row.remarks || '');
+  }
+
+  async function saveRemark(row) {
+    const value = remarkValue(row).trim().slice(0, 500);
+    const current = String(row.remarks || '').trim();
+    if (value === current) {
+      setRemarkDrafts((prev) => {
+        if (!Object.prototype.hasOwnProperty.call(prev, row.id)) return prev;
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+      return;
+    }
+
+    setSavingRemarkId(row.id);
+    setError('');
+    setActionNotice('');
+    try {
+      const payload = toPayload(fromRecord({ ...row, remarks: value }), eventKey);
+      const { passenger } = await api.updatePassenger(row.id, payload);
+      setRows((prev) =>
+        prev.map((item) =>
+          item.id === passenger.id ? { ...item, ...passenger, matchingDates: item.matchingDates } : item
+        )
+      );
+      setRemarkDrafts((prev) => {
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+      onPassengerUpdated?.(passenger);
+      setActionNotice(`Remarks saved for ${passenger.name}.`);
+    } catch (err) {
+      setError(err.message || 'Unable to save remarks.');
+    } finally {
+      setSavingRemarkId('');
+    }
+  }
+
   async function handleDownload() {
     if (!searched || !visibleRows.length) return;
 
@@ -344,7 +388,7 @@ export default function JourneyDateReport({
       const header = [
         'Journey Date', 'Name', 'Type', 'Gender', 'Contact', 'Area',
         'Journey Type', 'Full Journey', 'Fare Status', 'Fare Amount',
-        'Payment Date', 'Transaction ID',
+        'Payment Date', 'Transaction ID', 'Remarks',
       ].map((value) => ({
         value,
         fontWeight: 'bold',
@@ -368,6 +412,7 @@ export default function JourneyDateReport({
           : { value: Number(row.fare.fareAmount), type: Number, format: '#,##0.00' },
         row.fare.paymentDate || '',
         row.fare.transactionId || '',
+        row.remarks || '',
       ]);
 
       const suffix = !range
@@ -382,7 +427,7 @@ export default function JourneyDateReport({
         columns: [
           { width: 20 }, { width: 22 }, { width: 12 }, { width: 10 }, { width: 14 },
           { width: 22 }, { width: 12 }, { width: 44 }, { width: 14 }, { width: 14 },
-          { width: 14 }, { width: 22 },
+          { width: 14 }, { width: 22 }, { width: 30 },
         ],
       }).toFile(fileName);
 
@@ -752,6 +797,7 @@ export default function JourneyDateReport({
                     <th>Amount</th>
                     <th>Payment Date</th>
                     <th>Transaction ID</th>
+                    <th>Remarks</th>
                     {canEdit && <th>Actions</th>}
                   </tr>
                 </thead>
@@ -776,7 +822,34 @@ export default function JourneyDateReport({
                       </td>
                       <td data-label="Amount">{money(row.fare.fareAmount)}</td>
                       <td data-label="Payment Date">{row.fare.paymentDate || '—'}</td>
-                      <td data-label="Transaction ID">{row.fare.transactionId || '—'}</td>
+                      <td data-label="Transaction ID">{row.fare.transactionId || '-'}</td>
+                      <td data-label="Remarks">
+                        {canEdit ? (
+                          <div className="report-remark-cell">
+                            <input
+                              type="text"
+                              className="report-remark-input"
+                              value={remarkValue(row)}
+                              maxLength={500}
+                              placeholder="Add remark"
+                              onChange={(event) =>
+                                setRemarkDrafts((prev) => ({ ...prev, [row.id]: event.target.value }))
+                              }
+                              onBlur={() => saveRemark(row)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  event.currentTarget.blur();
+                                }
+                              }}
+                              aria-label={`Remarks for ${row.name}`}
+                            />
+                            {savingRemarkId === row.id && <span className="report-remark-saving">Saving...</span>}
+                          </div>
+                        ) : (
+                          <span className="muted">{row.remarks || '-'}</span>
+                        )}
+                      </td>
                       {canEdit && (
                         <td className="actions-cell" data-label="Actions">
                           <button

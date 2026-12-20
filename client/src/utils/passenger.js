@@ -161,6 +161,7 @@ export function buildInitialDraft(common) {
     fareAmount: '',
     paymentDate: '',
     transactionId: '',
+    remarks: '',
     dateFares: usesDateFares(journeyMode, journeyDates) ? syncDateFares(journeyDates) : [],
     dateFareHistory: [],
   };
@@ -198,6 +199,7 @@ export function fromRecord(record) {
     fareAmount: legacyTemplate.fareAmount,
     paymentDate: record.paymentDate || '',
     transactionId: record.transactionId || '',
+    remarks: record.remarks || '',
     dateFares,
     dateFareHistory: collectDateFares(storedFares, dateFares),
   };
@@ -239,6 +241,7 @@ export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-s
     fareAmount: usesRows || isPending ? null : passengerAmount,
     paymentDate: usesRows || isPending ? null : passenger.paymentDate || null,
     transactionId: usesRows || passenger.fareStatus !== 'Online' ? null : (passenger.transactionId || '').trim(),
+    remarks: String(passenger.remarks || '').trim(),
   };
 }
 
@@ -337,6 +340,9 @@ export function validatePassenger(passenger) {
   } else {
     Object.assign(errors, validateFareDetails(passenger));
   }
+
+  const remarks = String(passenger.remarks || '').trim();
+  if (remarks.length > 500) errors.remarks = 'Remarks must be 500 characters or fewer.';
 
   return errors;
 }

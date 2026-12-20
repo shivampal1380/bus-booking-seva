@@ -295,5 +295,9 @@ export function validatePassenger(input) {
     value.dateFares = [];
   }
 
+  const remarks = asString(source.remarks);
+  if (remarks.length > 500) errors.remarks = 'Remarks must be 500 characters or fewer.';
+  value.remarks = remarks;
+
   return { value, errors };
 }

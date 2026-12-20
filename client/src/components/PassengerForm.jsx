@@ -231,6 +231,17 @@ export default function PassengerForm({
           </>
         )}
       </div>
+
+      <Field label="Remarks" htmlFor={prefix + '-remarks'} error={errors.remarks}>
+        <textarea
+          id={prefix + '-remarks'}
+          rows={2}
+          maxLength={500}
+          placeholder="Optional notes / remarks"
+          value={passenger.remarks || ''}
+          onChange={(event) => onChange('remarks', event.target.value.slice(0, 500))}
+        />
+      </Field>
     </div>
   );
 }

@@ -1336,6 +1336,32 @@ input:disabled {
   resize: vertical;
 }
 
+.report-remark-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.report-remark-input {
+  width: 100%;
+  min-width: 140px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.report-remark-saving {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .report-toolbar {
   display: grid;
   grid-template-columns: max-content minmax(220px, 1fr) auto;

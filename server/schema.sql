@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS passengers (
   fare_amount     NUMERIC(10, 2),
   payment_date    DATE,
   transaction_id  VARCHAR(100),
+  remarks         TEXT NOT NULL DEFAULT '',
   created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
@@ -181,3 +182,9 @@ CREATE INDEX IF NOT EXISTS idx_passengers_event_created
   ON passengers (event_key, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_passengers_event_identity
   ON passengers (event_key, contact, lower(name));
+
+-- Per-passenger remarks/notes (editable from report).
+ALTER TABLE passengers ADD COLUMN IF NOT EXISTS remarks TEXT;
+UPDATE passengers SET remarks = '' WHERE remarks IS NULL;
+ALTER TABLE passengers ALTER COLUMN remarks SET NOT NULL;
+ALTER TABLE passengers ALTER COLUMN remarks SET DEFAULT '';

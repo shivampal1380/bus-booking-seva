@@ -8,6 +8,7 @@ const COLUMNS = `
   p.fare_amount AS "fareAmount",
   p.payment_date AS "paymentDate",
   p.transaction_id AS "transactionId",
+  p.remarks AS "remarks",
   p.created_at AS "createdAt",
   p.updated_at AS "updatedAt"
 `;
@@ -86,15 +87,15 @@ function parseCursor(value) {
 const INSERT_SQL = `
   INSERT INTO passengers
     (id, name, gender, passenger_type, contact, area, journey_mode, event_key,
-     fare_status, fare_amount, payment_date, transaction_id)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     fare_status, fare_amount, payment_date, transaction_id, remarks)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 `;
 
 const UPDATE_SQL = `
   UPDATE passengers
      SET name = $2, gender = $3, passenger_type = $4, contact = $5, area = $6,
          journey_mode = $7, event_key = $8, fare_status = $9, fare_amount = $10,
-         payment_date = $11, transaction_id = $12, updated_at = NOW()
+         payment_date = $11, transaction_id = $12, remarks = $13, updated_at = NOW()
    WHERE id = $1
   RETURNING id
 `;
@@ -204,6 +205,7 @@ function passengerValues(passenger) {
     passenger.fareAmount,
     passenger.paymentDate,
     passenger.transactionId,
+    passenger.remarks || '',
   ];
 }
 
