@@ -4,6 +4,7 @@ import JourneyDates from './JourneyDates.jsx';
 import DateFares from './DateFares.jsx';
 import {
   calculateFare,
+  fareDatesFor,
   FARE_PER_DAY,
   FARE_STATUSES,
   formatFare,
@@ -36,10 +37,7 @@ export default function PassengerForm({
     passenger.journeyMode,
     stayFare
   );
-  const fareDates =
-    passenger.journeyMode === 'Range' && (passenger.journeyDates || []).length > 1
-      ? [passenger.journeyDates[0], passenger.journeyDates[passenger.journeyDates.length - 1]]
-      : passenger.journeyDates || [];
+  const fareDates = fareDatesFor(passenger.journeyMode, passenger.journeyDates || []);
   const usesDateRows = usesDateFares(passenger.journeyMode, fareDates);
 
   const change = (field) => (event) => onChange(field, event.target.value);

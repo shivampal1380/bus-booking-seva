@@ -39,7 +39,8 @@ export function usesDateFares(mode, dates = []) {
 }
 
 export function calculateFare(dates = [], farePerDay = FARE_PER_DAY, mode = 'Range', stayFare = STAY_FARE) {
-  const days = [...new Set((Array.isArray(dates) ? dates : []).filter(isValidDate))].length;
+  const chargeDates = fareDatesFor(mode, dates);
+  const days = chargeDates.length;
   if (!days) return 0;
   if (mode === 'Stay') return Number(stayFare || STAY_FARE);
   return days * Number(farePerDay || FARE_PER_DAY);
@@ -129,6 +130,13 @@ export function collectDateFares(...collections) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+export function fareDatesFor(mode, dates = []) {
+  const sorted = [...(Array.isArray(dates) ? dates : [])].sort();
+  return mode === 'Range' && sorted.length > 1
+    ? [sorted[0], sorted[sorted.length - 1]]
+    : sorted;
+}
+
 // Applies a draft change and re-syncs visible fare rows from the retained fare history.
 export function applyPassengerPatch(passenger, patch) {
   const draft = { ...passenger, ...patch };
@@ -137,7 +145,7 @@ export function applyPassengerPatch(passenger, patch) {
     passenger.dateFares,
     patch.dateFares
   );
-  const dates = Array.isArray(draft.journeyDates) ? draft.journeyDates : [];
+  const dates = fareDatesFor(draft.journeyMode, draft.journeyDates);
 
   draft.dateFareHistory = history;
   draft.dateFares = usesDateFares(draft.journeyMode, dates)
@@ -149,6 +157,7 @@ export function applyPassengerPatch(passenger, patch) {
 export function buildInitialDraft(common) {
   const journeyDates = [...(common?.journeyDates || [])];
   const journeyMode = common?.journeyMode || 'Single';
+  const fareDates = fareDatesFor(journeyMode, journeyDates);
   return {
     name: '',
     gender: '',
@@ -162,7 +171,7 @@ export function buildInitialDraft(common) {
     paymentDate: '',
     transactionId: '',
     remarks: '',
-    dateFares: usesDateFares(journeyMode, journeyDates) ? syncDateFares(journeyDates) : [],
+    dateFares: usesDateFares(journeyMode, fareDates) ? syncDateFares(fareDates) : [],
     dateFareHistory: [],
   };
 }
@@ -170,7 +179,8 @@ export function buildInitialDraft(common) {
 export function fromRecord(record) {
   const journeyDates = [...(record.journeyDates || [])];
   const journeyMode = record.journeyMode || 'Single';
-  const usesRows = usesDateFares(journeyMode, journeyDates);
+  const fareDates = fareDatesFor(journeyMode, journeyDates);
+  const usesRows = usesDateFares(journeyMode, fareDates);
   const storedFares = (Array.isArray(record.dateFares) ? record.dateFares : []).map((fare) => ({
     date: fare.date,
     fareStatus: fare.fareStatus || '',
@@ -184,7 +194,7 @@ export function fromRecord(record) {
     paymentDate: record.paymentDate || '',
     transactionId: record.transactionId || '',
   };
-  const dateFares = usesRows ? syncDateFares(journeyDates, storedFares, legacyTemplate) : [];
+  const dateFares = usesRows ? syncDateFares(fareDates, storedFares, legacyTemplate) : [];
 
   return {
     eventKey: record.eventKey || 'advance-sewa',
@@ -207,17 +217,13 @@ export function fromRecord(record) {
 
 export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-sewa') {
   const journeyDates = [...(passenger.journeyDates || [])].filter(isValidDate).sort();
-  const usesRows = usesDateFares(passenger.journeyMode, journeyDates);
+  const fareDates = fareDatesFor(passenger.journeyMode, journeyDates);
+  const usesRows = usesDateFares(passenger.journeyMode, fareDates);
   const isPending = passenger.fareStatus === 'Pending';
   const passengerAmount =
     passenger.fareAmount === '' || passenger.fareAmount === null || passenger.fareAmount === undefined
       ? null
       : Number(passenger.fareAmount);
-
-  const fareDates =
-    usesRows && passenger.journeyMode === 'Range'
-      ? [...new Set([journeyDates[0], journeyDates[journeyDates.length - 1]].filter(Boolean))]
-      : journeyDates;
 
   const dateFares = usesRows
     ? syncDateFares(fareDates, passenger.dateFares || []).map((fare) => ({
@@ -318,10 +324,7 @@ export function validatePassenger(passenger) {
 
   if (usesDateFares(passenger.journeyMode, dates)) {
     // Range journeys collect fare only for start and end dates.
-    const fareDates =
-      passenger.journeyMode === 'Range'
-        ? [...new Set([dates[0], dates[dates.length - 1]].filter(Boolean))]
-        : dates;
+    const fareDates = fareDatesFor(passenger.journeyMode, dates);
     const rawFares = Array.isArray(passenger.dateFares) ? passenger.dateFares : [];
     const byDate = new Map();
     let structuralError = '';
