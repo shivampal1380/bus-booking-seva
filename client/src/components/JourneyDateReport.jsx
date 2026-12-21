@@ -11,6 +11,8 @@ import {
   formatDate,
   fromRecord,
   isValidDate,
+  JOURNEYS,
+  JOURNEY_MODES,
   PASSENGER_TYPES,
   toPayload,
   validatePassenger,
@@ -25,6 +27,8 @@ const MODE_LABELS = {
 const EMPTY_FILTERS = {
   name: '',
   passengerType: '',
+  journeyType: '',
+  journey: '',
   area: '',
   fareStatus: '',
   paymentDate: '',
@@ -505,6 +509,8 @@ export default function JourneyDateReport({
       (row) =>
         (!name || row.name.toLowerCase().includes(name)) &&
         (!filters.passengerType || row.passengerType === filters.passengerType) &&
+        (!filters.journeyType || row.journeyMode === filters.journeyType) &&
+        (!filters.journey || (row.fare.journey || row.journey) === filters.journey) &&
         (!filters.area || row.area === filters.area) &&
         (!filters.fareStatus || row.fare.fareStatus === filters.fareStatus) &&
         (!filters.paymentDate || row.fare.paymentDate === filters.paymentDate) &&
@@ -668,7 +674,7 @@ export default function JourneyDateReport({
                 ? `${visibleRows.length} of ${reportRows.length} rows match your filters.`
                 : hasFilters
                   ? 'Select journey dates and click Show List to apply these filters.'
-                  : 'Filter by passenger, area, fare or payment details.'}
+                  : 'Filter by passenger, journey, area, fare or payment details.'}
             </span>
           </div>
           {hasFilters && (
@@ -698,6 +704,32 @@ export default function JourneyDateReport({
               <option value="">All types</option>
               {PASSENGER_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Journey type" htmlFor="report-filter-journey-type">
+            <select
+              id="report-filter-journey-type"
+              value={filters.journeyType}
+              onChange={updateFilter('journeyType')}
+            >
+              <option value="">All journey types</option>
+              {JOURNEY_MODES.map((mode) => (
+                <option key={mode} value={mode}>{mode}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Journey" htmlFor="report-filter-journey">
+            <select
+              id="report-filter-journey"
+              value={filters.journey}
+              onChange={updateFilter('journey')}
+            >
+              <option value="">All journeys</option>
+              {JOURNEYS.map((journey) => (
+                <option key={journey} value={journey}>{journey}</option>
               ))}
             </select>
           </Field>
