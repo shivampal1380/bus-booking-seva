@@ -32,7 +32,13 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '../api.js';
-import { formatDate, isValidDate, STAY_DATE_PRESETS } from '../utils/passenger.js';
+import {
+  formatDate,
+  isValidDate,
+  JOURNEYS,
+  JOURNEY_MODES,
+  STAY_DATE_PRESETS,
+} from '../utils/passenger.js';
 
 const COLORS = {
   Satsang: '#3978F6',
@@ -86,6 +92,7 @@ function fareForDate(passenger, date) {
   );
   return (
     fare || {
+      journey: passenger.journey,
       fareStatus: passenger.fareStatus,
       fareAmount: passenger.fareAmount,
       paymentDate: passenger.paymentDate,
@@ -115,6 +122,7 @@ function buildExplorerRows(passengers) {
           area: passenger.area,
           journeyMode: passenger.journeyMode,
           journeyLabel: compactJourneyLabel(passenger.journeyMode, dates),
+          journey: passenger.journey || 'Ground',
           status: passenger.fareStatus || 'Pending',
           amount: Number(passenger.fareAmount) || 0,
           paymentDate: passenger.paymentDate || '',
@@ -137,6 +145,7 @@ function buildExplorerRows(passengers) {
         area: passenger.area,
         journeyMode: passenger.journeyMode,
         journeyLabel: compactJourneyLabel(passenger.journeyMode, passenger.journeyDates || []),
+        journey: fare.journey || 'Ground',
         status: fare.fareStatus || 'Pending',
         amount: Number(fare.fareAmount) || 0,
         paymentDate: fare.paymentDate || '',
@@ -203,6 +212,8 @@ export default function Dashboard({ eventKey, eventName }) {
   const [selectedDate, setSelectedDate] = useState('All');
   const [selectedArea, setSelectedArea] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
+  const [selectedJourneyMode, setSelectedJourneyMode] = useState('All');
+  const [selectedJourney, setSelectedJourney] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [scope, setScope] = useState('All');
   const [search, setSearch] = useState('');
@@ -270,15 +281,35 @@ export default function Dashboard({ eventKey, eventName }) {
               row.journeyMode !== 'Stay' && row.dates.includes(scope);
       const matchesArea = selectedArea === 'All' || row.area === selectedArea;
       const matchesType = selectedType === 'All' || row.type === selectedType;
+      const matchesJourneyMode =
+        selectedJourneyMode === 'All' || row.journeyMode === selectedJourneyMode;
+      const matchesJourney = selectedJourney === 'All' || row.journey === selectedJourney;
       const matchesStatus = selectedStatus === 'All' || row.status === selectedStatus;
       const matchesSearch =
         !query ||
         row.name.toLowerCase().includes(query) ||
         String(row.contact).includes(query) ||
         String(row.transactionId || '').toLowerCase().includes(query);
-      return matchesScope && matchesArea && matchesType && matchesStatus && matchesSearch;
+      return (
+        matchesScope &&
+        matchesArea &&
+        matchesType &&
+        matchesJourneyMode &&
+        matchesJourney &&
+        matchesStatus &&
+        matchesSearch
+      );
     });
-  }, [rows, scope, selectedArea, selectedType, selectedStatus, search]);
+  }, [
+    rows,
+    scope,
+    selectedArea,
+    selectedType,
+    selectedJourneyMode,
+    selectedJourney,
+    selectedStatus,
+    search,
+  ]);
 
   const filteredRows = useMemo(
     () => baseRows.filter((row) => selectedDate === 'All' || row.dates.includes(selectedDate)),
@@ -374,6 +405,8 @@ export default function Dashboard({ eventKey, eventName }) {
     selectedDate !== 'All' ||
     selectedArea !== 'All' ||
     selectedType !== 'All' ||
+    selectedJourneyMode !== 'All' ||
+    selectedJourney !== 'All' ||
     selectedStatus !== 'All' ||
     scope !== 'All' ||
     search !== '';
@@ -391,6 +424,8 @@ export default function Dashboard({ eventKey, eventName }) {
     setSelectedDate('All');
     setSelectedArea('All');
     setSelectedType('All');
+    setSelectedJourneyMode('All');
+    setSelectedJourney('All');
     setSelectedStatus('All');
     setScope('All');
     setSearch('');
@@ -420,7 +455,8 @@ export default function Dashboard({ eventKey, eventName }) {
       'Type',
       'Contact',
       'Area',
-      'Journey',
+      'Journey type',
+      'Journey pickup',
       'Fare Status',
       'Amount',
       'Payment Date',
@@ -434,6 +470,7 @@ export default function Dashboard({ eventKey, eventName }) {
       row.contact,
       row.area,
       `${row.journeyMode} (${row.journeyLabel})`,
+      row.journey,
       row.status,
       row.amount,
       row.paymentDate || '—',
@@ -998,7 +1035,7 @@ export default function Dashboard({ eventKey, eventName }) {
                 </span>
               </div>
 
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <div className="relative">
                   <Search size={16} className="absolute left-3 top-3 text-muted" />
                   <input
@@ -1017,6 +1054,28 @@ export default function Dashboard({ eventKey, eventName }) {
                   <option value="All">All passenger types</option>
                   <option value="Satsang">Satsang</option>
                   <option value="Sewadal">Sewadal</option>
+                </select>
+
+                <select
+                  value={selectedJourneyMode}
+                  onChange={(event) => setSelectedJourneyMode(event.target.value)}
+                  className="rounded-lg border border-line-strong p-2.5 text-sm"
+                >
+                  <option value="All">All journey types</option>
+                  {JOURNEY_MODES.map((mode) => (
+                    <option key={mode} value={mode}>{mode}</option>
+                  ))}
+                </select>
+
+                <select
+                  value={selectedJourney}
+                  onChange={(event) => setSelectedJourney(event.target.value)}
+                  className="rounded-lg border border-line-strong p-2.5 text-sm"
+                >
+                  <option value="All">All journeys</option>
+                  {JOURNEYS.map((journey) => (
+                    <option key={journey} value={journey}>{journey}</option>
+                  ))}
                 </select>
 
                 <select
@@ -1088,6 +1147,7 @@ export default function Dashboard({ eventKey, eventName }) {
                       <td className="p-4 text-xs text-muted">
                         <span className="font-semibold text-ink">{row.journeyMode}</span>
                         <p className="mt-1 text-[10px]">{row.journeyLabel}</p>
+                        <p className="mt-1 text-[10px] font-semibold text-primary">{row.journey}</p>
                       </td>
                       <td className="p-4">
                         <PaymentBadge status={row.status} />
@@ -1174,6 +1234,7 @@ export default function Dashboard({ eventKey, eventName }) {
                 ['Journey Date', journeyDateLabel(selectedRow)],
                 ['Journey Type', selectedRow.journeyMode],
                 ['Full Journey', selectedRow.journeyLabel],
+                ['Journey', selectedRow.journey],
                 ['Payment Status', selectedRow.status],
                 ['Amount', selectedRow.amount ? formatMoney(selectedRow.amount) : '—'],
                 ['Payment Date', selectedRow.paymentDate ? formatDate(selectedRow.paymentDate) : '—'],
