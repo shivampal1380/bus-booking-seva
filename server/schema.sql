@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS passenger_journey_dates (
 CREATE TABLE IF NOT EXISTS passenger_date_fares (
   passenger_id   UUID NOT NULL REFERENCES passengers(id) ON DELETE CASCADE,
   journey_date   DATE NOT NULL,
+  journey        VARCHAR(20) NOT NULL DEFAULT 'Ground' CHECK (journey IN ('Ground', 'Andheri', 'Both side')),
   fare_status    VARCHAR(10) NOT NULL CHECK (fare_status IN ('Pending', 'Cash', 'Online', 'Partial')),
   fare_amount    NUMERIC(10, 2),
   payment_date   DATE,
@@ -184,13 +185,22 @@ CREATE INDEX IF NOT EXISTS idx_passengers_event_created
 CREATE INDEX IF NOT EXISTS idx_passengers_event_identity
   ON passengers (event_key, contact, lower(name));
 
--- Journey pickup type (Ground / Andheri / Both side).
+-- Journey pickup type per passenger (Ground / Andheri / Both side).
 ALTER TABLE passengers ADD COLUMN IF NOT EXISTS journey VARCHAR(20);
 UPDATE passengers SET journey = 'Ground' WHERE journey IS NULL OR journey = '';
 ALTER TABLE passengers ALTER COLUMN journey SET NOT NULL;
 ALTER TABLE passengers ALTER COLUMN journey SET DEFAULT 'Ground';
 ALTER TABLE passengers DROP CONSTRAINT IF EXISTS chk_passenger_journey;
 ALTER TABLE passengers ADD CONSTRAINT chk_passenger_journey
+  CHECK (journey IN ('Ground', 'Andheri', 'Both side'));
+
+-- Journey pickup type per fare date.
+ALTER TABLE passenger_date_fares ADD COLUMN IF NOT EXISTS journey VARCHAR(20);
+UPDATE passenger_date_fares SET journey = 'Ground' WHERE journey IS NULL OR journey = '';
+ALTER TABLE passenger_date_fares ALTER COLUMN journey SET NOT NULL;
+ALTER TABLE passenger_date_fares ALTER COLUMN journey SET DEFAULT 'Ground';
+ALTER TABLE passenger_date_fares DROP CONSTRAINT IF EXISTS chk_date_fare_journey;
+ALTER TABLE passenger_date_fares ADD CONSTRAINT chk_date_fare_journey
   CHECK (journey IN ('Ground', 'Andheri', 'Both side'));
 
 -- Per-passenger remarks/notes (editable from report).

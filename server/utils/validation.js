@@ -90,8 +90,11 @@ function validateFareDetails(source) {
     errors.transactionId = 'Transaction ID is only allowed for Online payments.';
   }
 
+  const journey = asString(source?.journey) || 'Ground';
+  if (!JOURNEYS.includes(journey)) errors.journey = 'Select a valid journey.';
+
   return {
-    value: { fareStatus, fareAmount, paymentDate, transactionId },
+    value: { journey, fareStatus, fareAmount, paymentDate, transactionId },
     errors,
   };
 }

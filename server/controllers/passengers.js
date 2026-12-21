@@ -17,6 +17,7 @@ const DATE_FARES_SQL = `
     COALESCE(
       (SELECT json_agg(json_build_object(
          'date', f.journey_date,
+         'journey', f.journey,
          'fareStatus', f.fare_status,
          'fareAmount', f.fare_amount,
          'paymentDate', f.payment_date,
@@ -121,9 +122,9 @@ async function saveDateFares(runner, passengerId, fares) {
   for (const fare of fares || []) {
     await runner.query(
       `INSERT INTO passenger_date_fares
-         (passenger_id, journey_date, fare_status, fare_amount, payment_date, transaction_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [passengerId, fare.date, fare.fareStatus, fare.fareAmount, fare.paymentDate, fare.transactionId]
+         (passenger_id, journey_date, journey, fare_status, fare_amount, payment_date, transaction_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [passengerId, fare.date, fare.journey || 'Ground', fare.fareStatus, fare.fareAmount, fare.paymentDate, fare.transactionId]
     );
   }
 }

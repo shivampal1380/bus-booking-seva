@@ -387,7 +387,7 @@ export default function JourneyDateReport({
       const { default: writeExcelFile } = await import('write-excel-file/browser');
       const header = [
         'Journey Date', 'Name', 'Type', 'Gender', 'Contact', 'Area',
-        'Journey Type', 'Full Journey', 'Fare Status', 'Fare Amount',
+        'Journey Type', 'Journey', 'Full Journey', 'Fare Status', 'Fare Amount',
         'Payment Date', 'Transaction ID', 'Remarks',
       ].map((value) => ({
         value,
@@ -405,6 +405,7 @@ export default function JourneyDateReport({
         row.contact,
         row.area,
         row.journeyMode,
+        row.fare.journey || row.journey || '',
         describeJourney(row.journeyMode, row.journeyDates),
         row.fare.fareStatus,
         row.fare.fareAmount === null || row.fare.fareAmount === undefined
@@ -426,8 +427,8 @@ export default function JourneyDateReport({
         sheet: eventName.slice(0, 31),
         columns: [
           { width: 20 }, { width: 22 }, { width: 12 }, { width: 10 }, { width: 14 },
-          { width: 22 }, { width: 12 }, { width: 44 }, { width: 14 }, { width: 14 },
-          { width: 14 }, { width: 22 }, { width: 30 },
+          { width: 22 }, { width: 12 }, { width: 14 }, { width: 44 }, { width: 14 },
+          { width: 14 }, { width: 14 }, { width: 22 }, { width: 30 },
         ],
       }).toFile(fileName);
 
@@ -793,6 +794,7 @@ export default function JourneyDateReport({
                     <th>Contact</th>
                     <th>Area</th>
                     <th>Full Journey</th>
+                    <th>Journey</th>
                     <th>Fare Status</th>
                     <th>Amount</th>
                     <th>Payment Date</th>
@@ -815,6 +817,7 @@ export default function JourneyDateReport({
                           {describeJourney(row.journeyMode, row.journeyDates)}
                         </div>
                       </td>
+                      <td data-label="Journey">{row.fare.journey || row.journey || '-'}</td>
                       <td data-label="Fare Status">
                         <span className={`status status-${row.fare.fareStatus?.toLowerCase() || 'none'}`}>
                           {row.fare.fareStatus}

@@ -95,6 +95,7 @@ export function createDateFare(date, template = {}) {
   const status = FARE_STATUSES.includes(template.fareStatus) ? template.fareStatus : 'Pending';
   return {
     date,
+    journey: JOURNEYS.includes(template.journey) ? template.journey : 'Ground',
     fareStatus: status,
     fareAmount: status === 'Pending' ? '' : template.fareAmount ?? '',
     paymentDate: status === 'Pending' ? '' : template.paymentDate || '',
@@ -185,12 +186,14 @@ export function fromRecord(record) {
   const usesRows = usesDateFares(journeyMode, fareDates);
   const storedFares = (Array.isArray(record.dateFares) ? record.dateFares : []).map((fare) => ({
     date: fare.date,
+    journey: fare.journey || record.journey || 'Ground',
     fareStatus: fare.fareStatus || '',
     fareAmount: fare.fareAmount === null || fare.fareAmount === undefined ? '' : String(fare.fareAmount),
     paymentDate: fare.paymentDate || '',
     transactionId: fare.transactionId || '',
   }));
   const legacyTemplate = {
+    journey: record.journey || 'Ground',
     fareStatus: record.fareStatus || 'Pending',
     fareAmount: record.fareAmount === null || record.fareAmount === undefined ? '' : String(record.fareAmount),
     paymentDate: record.paymentDate || '',
@@ -231,6 +234,7 @@ export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-s
   const dateFares = usesRows
     ? syncDateFares(fareDates, passenger.dateFares || []).map((fare) => ({
         date: fare.date,
+        journey: fare.journey || passenger.journey || 'Ground',
         fareStatus: fare.fareStatus || '',
         fareAmount:
           fare.fareStatus === 'Pending' || fare.fareAmount === '' || fare.fareAmount === null || fare.fareAmount === undefined
@@ -264,6 +268,7 @@ function validateFareDetails(fare = {}) {
   const errors = {};
   const status = fare.fareStatus || '';
   if (!FARE_STATUSES.includes(status)) errors.fareStatus = 'Select a fare status.';
+  if (!JOURNEYS.includes(fare.journey || 'Ground')) errors.journey = 'Select a journey.';
 
   if (status !== 'Pending') {
     const amount = Number(fare.fareAmount);

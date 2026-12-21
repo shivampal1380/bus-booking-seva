@@ -1,6 +1,7 @@
 import {
   FARE_PER_DAY,
   FARE_STATUSES,
+  JOURNEYS,
   formatDate,
   formatFare,
   syncDateFares,
@@ -27,6 +28,10 @@ export default function DateFares({
     onChange(syncDateFares(dates, next));
   }
 
+  function handleJourney(date, journey) {
+    update(date, { journey });
+  }
+
   function handleStatus(date, status) {
     const patch = { fareStatus: status };
     if (status === 'Pending') {
@@ -50,6 +55,7 @@ export default function DateFares({
 
       <div className="date-fare-head" aria-hidden="true">
         <span>Journey date</span>
+        <span>Journey</span>
         <span>Status</span>
         <span>Amount</span>
         <span>Payment date</span>
@@ -72,6 +78,21 @@ export default function DateFares({
               <div className="date-fare-date">
                 <span className="date-fare-day">Day {index + 1}</span>
                 <strong>{formatDate(fare.date)}</strong>
+              </div>
+
+              <div className={`field ${rowErrors.journey ? 'has-error' : ''}`}>
+                <label htmlFor={`${id}-journey`}>Journey</label>
+                <select
+                  id={`${id}-journey`}
+                  value={fare.journey || 'Ground'}
+                  onChange={(event) => handleJourney(fare.date, event.target.value)}
+                  aria-invalid={Boolean(rowErrors.journey)}
+                >
+                  {JOURNEYS.map((journey) => (
+                    <option key={journey} value={journey}>{journey}</option>
+                  ))}
+                </select>
+                {rowErrors.journey && <span className="field-error" role="alert">{rowErrors.journey}</span>}
               </div>
 
               <div className={`field ${rowErrors.fareStatus ? 'has-error' : ''}`}>
