@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS passengers (
   fare_amount     NUMERIC(10, 2),
   payment_date    DATE,
   transaction_id  VARCHAR(100),
+  journey         VARCHAR(20) NOT NULL DEFAULT 'Ground',
   remarks         TEXT NOT NULL DEFAULT '',
   created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -182,6 +183,15 @@ CREATE INDEX IF NOT EXISTS idx_passengers_event_created
   ON passengers (event_key, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_passengers_event_identity
   ON passengers (event_key, contact, lower(name));
+
+-- Journey pickup type (Ground / Andheri / Both side).
+ALTER TABLE passengers ADD COLUMN IF NOT EXISTS journey VARCHAR(20);
+UPDATE passengers SET journey = 'Ground' WHERE journey IS NULL OR journey = '';
+ALTER TABLE passengers ALTER COLUMN journey SET NOT NULL;
+ALTER TABLE passengers ALTER COLUMN journey SET DEFAULT 'Ground';
+ALTER TABLE passengers DROP CONSTRAINT IF EXISTS chk_passenger_journey;
+ALTER TABLE passengers ADD CONSTRAINT chk_passenger_journey
+  CHECK (journey IN ('Ground', 'Andheri', 'Both side'));
 
 -- Per-passenger remarks/notes (editable from report).
 ALTER TABLE passengers ADD COLUMN IF NOT EXISTS remarks TEXT;

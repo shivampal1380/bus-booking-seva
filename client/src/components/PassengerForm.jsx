@@ -9,6 +9,7 @@ import {
   FARE_STATUSES,
   formatFare,
   GENDERS,
+  JOURNEYS,
   PASSENGER_TYPES,
   STAY_FARE,
   usesDateFares,
@@ -136,6 +137,20 @@ export default function PassengerForm({
           <span>03</span> Fare &amp; payment
           {usesDateRows && <small className="section-note"> · recorded for each journey date</small>}
           {isStay && <small className="section-note"> · one flat fare for the whole stay</small>}
+        </div>
+
+        <div className="grid grid-2">
+          <Field label="Journey" htmlFor={prefix + '-journey'} error={errors.journey} required>
+            <select
+              id={prefix + '-journey'}
+              value={passenger.journey || 'Ground'}
+              onChange={(event) => onChange('journey', event.target.value)}
+            >
+              {JOURNEYS.map((journey) => (
+                <option key={journey} value={journey}>{journey}</option>
+              ))}
+            </select>
+          </Field>
         </div>
 
         {usesDateRows ? (

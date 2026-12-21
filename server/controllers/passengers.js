@@ -3,7 +3,7 @@ import { pool, mapRow } from '../db.js';
 
 const COLUMNS = `
   p.id, p.name, p.gender, p.passenger_type AS "passengerType", p.contact, p.area,
-  p.journey_mode AS "journeyMode", p.event_key AS "eventKey",
+  p.journey_mode AS "journeyMode", p.journey AS "journey", p.event_key AS "eventKey",
   p.fare_status AS "fareStatus",
   p.fare_amount AS "fareAmount",
   p.payment_date AS "paymentDate",
@@ -86,16 +86,17 @@ function parseCursor(value) {
 
 const INSERT_SQL = `
   INSERT INTO passengers
-    (id, name, gender, passenger_type, contact, area, journey_mode, event_key,
+    (id, name, gender, passenger_type, contact, area, journey_mode, journey, event_key,
      fare_status, fare_amount, payment_date, transaction_id, remarks)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 `;
 
 const UPDATE_SQL = `
   UPDATE passengers
      SET name = $2, gender = $3, passenger_type = $4, contact = $5, area = $6,
-         journey_mode = $7, event_key = $8, fare_status = $9, fare_amount = $10,
-         payment_date = $11, transaction_id = $12, remarks = $13, updated_at = NOW()
+         journey_mode = $7, journey = $8, event_key = $9, fare_status = $10,
+         fare_amount = $11, payment_date = $12, transaction_id = $13,
+         remarks = $14, updated_at = NOW()
    WHERE id = $1
   RETURNING id
 `;
@@ -200,6 +201,7 @@ function passengerValues(passenger) {
     passenger.contact,
     passenger.area,
     passenger.journeyMode,
+    passenger.journey || 'Ground',
     passenger.eventKey,
     passenger.fareStatus,
     passenger.fareAmount,

@@ -2,6 +2,7 @@ export const GENDERS = ['Male', 'Female', 'Other'];
 export const PASSENGER_TYPES = ['Satsang', 'Sewadal'];
 export const FARE_STATUSES = ['Pending', 'Cash', 'Online', 'Partial'];
 export const JOURNEY_MODES = ['Single', 'Range', 'Multiple', 'Stay'];
+export const JOURNEYS = ['Ground', 'Andheri', 'Both side'];
 export const COMMON_KEYS = ['contact', 'area', 'journeyMode', 'journeyDates'];
 export const FARE_PER_DAY = 190;
 export const STAY_FARE = 180;
@@ -166,6 +167,7 @@ export function buildInitialDraft(common) {
     area: common?.area || '',
     journeyMode,
     journeyDates,
+    journey: 'Ground',
     fareStatus: '',
     fareAmount: '',
     paymentDate: '',
@@ -205,6 +207,7 @@ export function fromRecord(record) {
     area: record.area || '',
     journeyMode,
     journeyDates,
+    journey: record.journey || 'Ground',
     fareStatus: record.fareStatus || '',
     fareAmount: legacyTemplate.fareAmount,
     paymentDate: record.paymentDate || '',
@@ -247,6 +250,7 @@ export function toPayload(passenger, eventKey = passenger.eventKey || 'advance-s
     area: (passenger.area || '').trim(),
     journeyMode: passenger.journeyMode || 'Single',
     journeyDates,
+    journey: passenger.journey || 'Ground',
     dateFares,
     fareStatus: usesRows ? 'Pending' : passenger.fareStatus || '',
     fareAmount: usesRows || isPending ? null : passengerAmount,
@@ -303,6 +307,8 @@ export function validatePassenger(passenger) {
   else if (area.length > 100) errors.area = 'Area must be 100 characters or fewer.';
 
   if (!JOURNEY_MODES.includes(passenger.journeyMode)) errors.journeyMode = 'Select a journey type.';
+
+  if (!JOURNEYS.includes(passenger.journey || 'Ground')) errors.journey = 'Select a journey.';
 
   const rawDates = Array.isArray(passenger.journeyDates) ? passenger.journeyDates : [];
   const dates = [...new Set(rawDates.filter(isValidDate))].sort();

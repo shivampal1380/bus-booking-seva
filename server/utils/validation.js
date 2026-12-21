@@ -2,6 +2,7 @@ export const GENDERS = ['Male', 'Female', 'Other'];
 export const PASSENGER_TYPES = ['Satsang', 'Sewadal'];
 export const FARE_STATUSES = ['Pending', 'Cash', 'Online', 'Partial'];
 export const JOURNEY_MODES = ['Single', 'Range', 'Multiple', 'Stay'];
+export const JOURNEYS = ['Ground', 'Andheri', 'Both side'];
 export const EVENT_KEYS = ['advance-sewa', 'sant-samagam'];
 export const DEFAULT_EVENT_KEY = 'advance-sewa';
 
@@ -233,6 +234,10 @@ export function validatePassenger(input) {
   const journeyMode = asString(source.journeyMode);
   if (!JOURNEY_MODES.includes(journeyMode)) errors.journeyMode = 'Select a valid journey type.';
   value.journeyMode = journeyMode;
+
+  const journey = asString(source.journey) || 'Ground';
+  if (!JOURNEYS.includes(journey)) errors.journey = 'Select a valid journey.';
+  value.journey = journey;
 
   const rawDates = Array.isArray(source.journeyDates) ? source.journeyDates : [];
   const dates = [...new Set(rawDates.filter(isValidDate))].sort();
