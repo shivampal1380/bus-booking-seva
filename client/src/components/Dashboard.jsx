@@ -44,6 +44,9 @@ import {
 const COLORS = {
   Satsang: '#3978F6',
   Sewadal: '#10A579',
+  Male: '#3978F6',
+  Female: '#EC4899',
+  Other: '#8B5CF6',
   Cash: '#10A579',
   Online: '#3978F6',
   Pending: '#EF5350',
@@ -361,6 +364,11 @@ export default function Dashboard({ eventKey, eventName }) {
     { name: 'Satsang', value: filteredRows.filter((row) => row.type === 'Satsang').length },
     { name: 'Sewadal', value: filteredRows.filter((row) => row.type === 'Sewadal').length },
   ];
+
+  const genderData = GENDERS.map((gender) => ({
+    name: gender,
+    value: filteredRows.filter((row) => row.gender === gender).length,
+  }));
 
   const areaData = areaOptions.map((area) => ({
     area,
@@ -709,7 +717,7 @@ export default function Dashboard({ eventKey, eventName }) {
           </div>
 
           {/* CHART ROW 1 */}
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-4">
             <div className="rounded-2xl border border-line bg-white p-5 min-w-0 xl:col-span-2">
               <SectionTitle
                 title="Daily Passenger Movement"
@@ -802,6 +810,49 @@ export default function Dashboard({ eventKey, eventName }) {
                     key={item.name}
                     type="button"
                     onClick={() => setSelectedType((current) => (current === item.name ? 'All' : item.name))}
+                    className="rounded-xl bg-slate-50 p-3 text-left transition hover:bg-slate-100"
+                  >
+                    <span className="mb-2 block h-2 w-2 rounded-full" style={{ background: COLORS[item.name] }} />
+                    <p className="text-xs text-muted">{item.name}</p>
+                    <p className="text-2xl font-bold text-ink">{item.value}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-line bg-white p-5 min-w-0">
+              <SectionTitle title="Gender Distribution" subtitle="Male vs Female vs Other" />
+
+              <ResponsiveContainer width="100%" height={235}>
+                <PieChart>
+                  <Pie
+                    data={genderData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={65}
+                    outerRadius={95}
+                    paddingAngle={4}
+                    cursor="pointer"
+                    onClick={(entry) => {
+                      const name = entry?.name ?? entry?.payload?.name;
+                      if (name) setSelectedGender((current) => (current === name ? 'All' : name));
+                    }}
+                  >
+                    {genderData.map((entry) => (
+                      <Cell key={entry.name} fill={COLORS[entry.name]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+
+              <div className="mt-3 grid grid-cols-3 gap-3">
+                {genderData.map((item) => (
+                  <button
+                    key={item.name}
+                    type="button"
+                    onClick={() => setSelectedGender((current) => (current === item.name ? 'All' : item.name))}
                     className="rounded-xl bg-slate-50 p-3 text-left transition hover:bg-slate-100"
                   >
                     <span className="mb-2 block h-2 w-2 rounded-full" style={{ background: COLORS[item.name] }} />
