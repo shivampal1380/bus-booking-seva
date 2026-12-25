@@ -10,6 +10,7 @@ import {
   FARE_STATUSES,
   formatDate,
   fromRecord,
+  GENDERS,
   isValidDate,
   JOURNEYS,
   JOURNEY_MODES,
@@ -27,6 +28,7 @@ const MODE_LABELS = {
 const EMPTY_FILTERS = {
   name: '',
   passengerType: '',
+  gender: '',
   journeyType: '',
   journey: '',
   area: '',
@@ -509,6 +511,7 @@ export default function JourneyDateReport({
       (row) =>
         (!name || row.name.toLowerCase().includes(name)) &&
         (!filters.passengerType || row.passengerType === filters.passengerType) &&
+        (!filters.gender || row.gender === filters.gender) &&
         (!filters.journeyType || row.journeyMode === filters.journeyType) &&
         (!filters.journey || (row.fare.journey || row.journey) === filters.journey) &&
         (!filters.area || row.area === filters.area) &&
@@ -704,6 +707,19 @@ export default function JourneyDateReport({
               <option value="">All types</option>
               {PASSENGER_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Gender" htmlFor="report-filter-gender">
+            <select
+              id="report-filter-gender"
+              value={filters.gender}
+              onChange={updateFilter('gender')}
+            >
+              <option value="">All genders</option>
+              {GENDERS.map((gender) => (
+                <option key={gender} value={gender}>{gender}</option>
               ))}
             </select>
           </Field>

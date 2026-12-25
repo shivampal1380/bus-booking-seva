@@ -34,6 +34,7 @@ import {
 import { api } from '../api.js';
 import {
   formatDate,
+  GENDERS,
   isValidDate,
   JOURNEYS,
   JOURNEY_MODES,
@@ -212,6 +213,7 @@ export default function Dashboard({ eventKey, eventName }) {
   const [selectedDate, setSelectedDate] = useState('All');
   const [selectedArea, setSelectedArea] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
+  const [selectedGender, setSelectedGender] = useState('All');
   const [selectedJourneyMode, setSelectedJourneyMode] = useState('All');
   const [selectedJourney, setSelectedJourney] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
@@ -281,6 +283,7 @@ export default function Dashboard({ eventKey, eventName }) {
               row.journeyMode !== 'Stay' && row.dates.includes(scope);
       const matchesArea = selectedArea === 'All' || row.area === selectedArea;
       const matchesType = selectedType === 'All' || row.type === selectedType;
+      const matchesGender = selectedGender === 'All' || row.gender === selectedGender;
       const matchesJourneyMode =
         selectedJourneyMode === 'All' || row.journeyMode === selectedJourneyMode;
       const matchesJourney = selectedJourney === 'All' || row.journey === selectedJourney;
@@ -294,6 +297,7 @@ export default function Dashboard({ eventKey, eventName }) {
         matchesScope &&
         matchesArea &&
         matchesType &&
+        matchesGender &&
         matchesJourneyMode &&
         matchesJourney &&
         matchesStatus &&
@@ -305,6 +309,7 @@ export default function Dashboard({ eventKey, eventName }) {
     scope,
     selectedArea,
     selectedType,
+    selectedGender,
     selectedJourneyMode,
     selectedJourney,
     selectedStatus,
@@ -405,6 +410,7 @@ export default function Dashboard({ eventKey, eventName }) {
     selectedDate !== 'All' ||
     selectedArea !== 'All' ||
     selectedType !== 'All' ||
+    selectedGender !== 'All' ||
     selectedJourneyMode !== 'All' ||
     selectedJourney !== 'All' ||
     selectedStatus !== 'All' ||
@@ -424,6 +430,7 @@ export default function Dashboard({ eventKey, eventName }) {
     setSelectedDate('All');
     setSelectedArea('All');
     setSelectedType('All');
+    setSelectedGender('All');
     setSelectedJourneyMode('All');
     setSelectedJourney('All');
     setSelectedStatus('All');
@@ -1054,6 +1061,17 @@ export default function Dashboard({ eventKey, eventName }) {
                   <option value="All">All passenger types</option>
                   <option value="Satsang">Satsang</option>
                   <option value="Sewadal">Sewadal</option>
+                </select>
+
+                <select
+                  value={selectedGender}
+                  onChange={(event) => setSelectedGender(event.target.value)}
+                  className="rounded-lg border border-line-strong p-2.5 text-sm"
+                >
+                  <option value="All">All genders</option>
+                  {GENDERS.map((gender) => (
+                    <option key={gender} value={gender}>{gender}</option>
+                  ))}
                 </select>
 
                 <select
