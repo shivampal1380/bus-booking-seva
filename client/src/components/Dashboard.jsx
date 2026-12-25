@@ -821,7 +821,7 @@ export default function Dashboard({ eventKey, eventName }) {
             </div>
 
             <div className="rounded-2xl border border-line bg-white p-5 min-w-0">
-              <SectionTitle title="Gender Distribution" subtitle="Male vs Female vs Other" />
+              <SectionTitle title="Gender Distribution" subtitle="Male vs Female" />
 
               <ResponsiveContainer width="100%" height={235}>
                 <PieChart>
@@ -847,7 +847,7 @@ export default function Dashboard({ eventKey, eventName }) {
                 </PieChart>
               </ResponsiveContainer>
 
-              <div className="mt-3 grid grid-cols-3 gap-3">
+              <div className="mt-3 grid grid-cols-2 gap-3">
                 {genderData.map((item) => (
                   <button
                     key={item.name}

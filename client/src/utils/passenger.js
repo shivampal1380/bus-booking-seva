@@ -1,4 +1,4 @@
-export const GENDERS = ['Male', 'Female', 'Other'];
+export const GENDERS = ['Male', 'Female'];
 export const PASSENGER_TYPES = ['Satsang', 'Sewadal'];
 export const FARE_STATUSES = ['Pending', 'Cash', 'Online', 'Partial'];
 export const JOURNEY_MODES = ['Single', 'Range', 'Multiple', 'Stay'];
